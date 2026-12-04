@@ -2,41 +2,329 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Nuageou : tokens (palette « Ciel & Menthe »), clair par défaut, sombre = ciel de nuit.
+   Les couleurs sont des triplets « R G B » : rgb(var(--mint) / .5) fonctionne.
+   Le thème suit prefers-color-scheme ; <html data-theme="light|dark"> force un choix.
+   ========================================================================== */
 :root {
-  --background: #fef9f0;
-  --foreground: #1a1a2e;
+  color-scheme: light;
+
+  --bg: 217 241 255; /* ciel du jour, derrière tout */
+  --surface: 255 255 255; /* cartes */
+  --surface-2: 244 249 255; /* papier, lignes de liste */
+  --mist: 227 236 247; /* brume : surfaces calmes, arêtes de boutons fantômes */
+  --line: 211 226 245;
+  --ink: 27 43 75; /* encre bleue : texte */
+  --ink-2: 75 94 128; /* texte secondaire */
+  --shadow: 27 43 75;
+  --focus: 74 63 196;
+
+  --mint: 46 196 166; --mint-d: 27 154 130; --mint-ink: 6 53 45; --mint-soft: 214 245 238; --mint-text: 15 122 102;
+  --sun: 255 197 61; --sun-d: 217 154 0; --sun-ink: 90 61 0; --sun-soft: 255 235 203; --sun-text: 138 90 0;
+  --lav: 142 124 255; --lav-d: 102 87 214; --lav-ink: 24 15 84; --lav-soft: 228 224 255; --lav-text: 74 63 196;
+  --rose: 255 143 166;
+  --sky-1: 140 211 255; --sky-2: 217 241 255; --sky-3: 255 244 218;
+
+  /* Ciel courant (écrasé par le composant <Sky/> selon l'heure). */
+  --sky-a-1: #8cd3ff; --sky-a-2: #d9f1ff; --sky-a-3: #fff4da;
+  --sky-d-1: #1c3a73; --sky-d-2: #2a4f93; --sky-d-3: #4b6fae;
+
+  --on-sky: 27 43 75; --on-sky-2: 75 94 128; /* texte posé directement sur le ciel */
+  --tabbar-h: 0px; /* hauteur de la barre d'onglets, posée par l'app quand elle est visible */
+
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* ressort amorti (≈ raideur 180, amortissement 14) */
+    --ease-spring: linear(0, 0.18 5%, 0.62 12%, 0.98 20%, 1.1 27%, 1.08 33%, 1.02 42%, 0.99 52%, 1.005 68%, 1);
+  }
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: 14 24 48; --surface: 23 37 69; --surface-2: 16 29 58; --mist: 38 58 102; --line: 38 58 102;
+    --ink: 234 241 255; --ink-2: 165 182 214; --shadow: 3 8 20; --focus: 180 169 255;
+    --mint-soft: 19 64 63; --mint-text: 79 219 190;
+    --sun-soft: 74 53 18; --sun-text: 255 197 61;
+    --lav-soft: 44 39 102; --lav-text: 180 169 255;
+    --on-sky: 234 241 255; --on-sky-2: 190 204 232;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 14 24 48; --surface: 23 37 69; --surface-2: 16 29 58; --mist: 38 58 102; --line: 38 58 102;
+  --ink: 234 241 255; --ink-2: 165 182 214; --shadow: 3 8 20; --focus: 180 169 255;
+  --mint-soft: 19 64 63; --mint-text: 79 219 190;
+  --sun-soft: 74 53 18; --sun-text: 255 197 61;
+  --lav-soft: 44 39 102; --lav-text: 180 169 255;
+  --on-sky: 234 241 255; --on-sky-2: 190 204 232;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  height: 100%;
+  background: rgb(var(--bg));
+}
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  min-height: 100%;
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: var(--font-nunito), system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
+  overscroll-behavior: none; /* pas de rebond du document : le défilement vit dans .app-scroll */
+  text-wrap: pretty;
+}
+h1, h2, h3, h4 {
+  font-family: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
+  font-weight: 600;
+  text-wrap: balance;
+}
+button, [role="button"], a { touch-action: manipulation; }
+button { font: inherit; color: inherit; }
+img, svg { max-width: 100%; }
+:focus-visible {
+  outline: 3px solid rgb(var(--focus));
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+::selection { background: rgb(var(--lav) / 0.35); }
+
+/* Coquille de l'app : le document ne défile pas, la zone centrale oui (pas de rebond parasite, dvh, zones de sécurité). */
+.app-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+.app-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.app-scroll::-webkit-scrollbar { display: none; }
+
+/* ==========================================================================
+   Souffle : idle animé léger
+   ========================================================================== */
+.souffle { display: block; max-width: 100%; height: auto; overflow: visible; }
+.souffle--animated .souffle-float { animation: souffle-float 4.4s ease-in-out infinite; }
+.souffle--animated .souffle-shadow { animation: souffle-shadow 4.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.souffle--animated .souffle-eyes--open { animation: souffle-blink 5.8s infinite; transform-box: fill-box; transform-origin: center; }
+.souffle--locked { filter: brightness(0) opacity(0.28); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .souffle--locked { filter: brightness(0) invert(1) opacity(0.2); }
+}
+:root[data-theme="dark"] .souffle--locked { filter: brightness(0) invert(1) opacity(0.2); }
+.souffle-bounce { animation: souffle-bounce 0.8s var(--ease-spring) both; transform-origin: 50% 90%; }
+@keyframes souffle-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes souffle-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.14; } 50% { transform: scaleX(0.9); opacity: 0.1; } }
+@keyframes souffle-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes souffle-bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(2%) scale(1.08, 0.9); }
+  45% { transform: translateY(-9%) scale(0.95, 1.08); }
+  70% { transform: translateY(0) scale(1.04, 0.96); }
+  100% { transform: translateY(0) scale(1, 1); }
 }
 
-@layer utilities {
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+/* ==========================================================================
+   Bouton 3D : ombre pleine de 5 px, s'enfonce de 4 px
+   ========================================================================== */
+.btn3d {
+  --face: rgb(var(--mint));
+  --edge: rgb(var(--mint-d));
+  --on: rgb(var(--mint-ink));
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  min-width: 44px;
+  margin-bottom: 5px; /* réserve la place de l'arête */
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 18px;
+  background: var(--face);
+  color: var(--on);
+  box-shadow: 0 5px 0 var(--edge);
+  font-family: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 160ms var(--ease-spring), box-shadow 160ms var(--ease-spring), filter 150ms;
+  will-change: transform;
+}
+.btn3d:hover { filter: brightness(1.04); }
+.btn3d:active, .btn3d[data-pressed="true"] { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); transition-duration: 60ms; }
+.btn3d:focus-visible { outline-offset: 4px; border-radius: 18px; }
+.btn3d[disabled], .btn3d[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; filter: saturate(0.6); }
+.btn3d[data-loading="true"] { cursor: progress; }
+.btn3d--lavender { --face: rgb(var(--lav)); --edge: rgb(var(--lav-d)); --on: rgb(var(--lav-ink)); }
+.btn3d--sun { --face: rgb(var(--sun)); --edge: rgb(var(--sun-d)); --on: rgb(var(--sun-ink)); }
+.btn3d--ghost {
+  --face: rgb(var(--surface));
+  --edge: rgb(var(--mist));
+  --on: rgb(var(--ink));
+  border: 2px solid rgb(var(--mist));
+  min-height: 52px;
+}
+.btn3d--sm { min-height: 44px; padding: 0 1rem; font-size: 0.9375rem; border-radius: 16px; }
+.btn3d--lg { min-height: 60px; padding: 0 1.75rem; font-size: 1.1875rem; border-radius: 22px; }
+.btn3d--block { display: flex; width: 100%; }
+.btn3d--lg.btn3d--ghost, .btn3d--sm.btn3d--ghost { border-width: 2px; }
+.btn3d__spinner {
+  width: 1.1em; height: 1.1em; border-radius: 50%;
+  border: 3px solid currentColor; border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ==========================================================================
+   Ciel, nuages, étoiles
+   ========================================================================== */
+.sky-bg {
+  --sk1: var(--sky-a-1); --sk2: var(--sky-a-2); --sk3: var(--sky-a-3);
+  background: linear-gradient(180deg, var(--sk1) 0%, var(--sk2) 58%, var(--sk3) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-bg { --sk1: var(--sky-d-1); --sk2: var(--sky-d-2); --sk3: var(--sky-d-3); }
+}
+:root[data-theme="dark"] .sky-bg { --sk1: var(--sky-d-1); --sk2: var(--sky-d-2); --sk3: var(--sky-d-3); }
+.sky-root {
+  --on-sky: var(--on-sky-a); --on-sky-2: var(--on-sky-2-a);
+  --stars: var(--stars-a); --clouds: var(--clouds-a);
+  color: rgb(var(--on-sky));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sky-root { --on-sky: 234 241 255; --on-sky-2: 190 204 232; --stars: max(var(--stars-a), 0.7); --clouds: 0.12; }
+}
+:root[data-theme="dark"] .sky-root { --on-sky: 234 241 255; --on-sky-2: 190 204 232; --stars: max(var(--stars-a), 0.7); --clouds: 0.12; }
+.sky-cloud {
+  position: absolute; border-radius: 999px; background: #fff; filter: blur(0.5px);
+  animation: sky-drift var(--dur, 60s) linear infinite; animation-delay: var(--delay, 0s);
+}
+.sky-cloud::before, .sky-cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
+.sky-cloud::before { width: 55%; height: 140%; left: 14%; top: -62%; }
+.sky-cloud::after { width: 40%; height: 110%; right: 14%; top: -42%; }
+@keyframes sky-drift { from { transform: translateX(-30vw); } to { transform: translateX(130vw); } }
+.sky-star {
+  position: absolute; width: var(--s, 3px); height: var(--s, 3px); border-radius: 50%; background: #fff;
+  animation: sky-twinkle var(--dur, 4s) ease-in-out infinite; animation-delay: var(--delay, 0s);
+}
+@keyframes sky-twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* ==========================================================================
+   Divers composants
+   ========================================================================== */
+.skeleton {
+  background: linear-gradient(90deg, rgb(var(--mist)) 25%, rgb(var(--surface-2)) 50%, rgb(var(--mist)) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.confetti-piece {
+  position: absolute; top: -4vh; left: var(--x); width: var(--w); height: var(--h);
+  background: var(--c); border-radius: var(--r);
+  opacity: 0;
+  animation: confetti-fall var(--dur) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay) forwards;
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx), 108vh, 0) rotate(var(--rot)); }
 }
 
-/* Safe area for iPhone notch */
-.safe-top    { padding-top: env(safe-area-inset-top, 0px); }
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.wheel { scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel > li { scroll-snap-align: center; }
 
-@keyframes pulse-ring {
-  0%   { transform: scale(1);    opacity: 0.8; }
-  50%  { transform: scale(1.05); opacity: 0.4; }
-  100% { transform: scale(1);    opacity: 0.8; }
+.bubble-pop { animation: bubble-pop 0.5s var(--ease-spring) both; transform-origin: 50% 100%; }
+@keyframes bubble-pop { from { opacity: 0; transform: scale(0.7) translateY(8px); } to { opacity: 1; transform: none; } }
+
+.sr-only-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ==========================================================================
+   Mouvement réduit : plus de flottement, de clignement ni de confettis. Ajouter .keep-motion
+   sur ce qui est le contenu même (ex. cercle de cohérence cardiaque) pour le conserver.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .souffle--animated .souffle-float, .souffle--animated .souffle-shadow, .souffle--animated .souffle-eyes--open,
+  .sky-cloud, .sky-star, .skeleton { animation: none !important; }
+  .confetti-piece { display: none; }
 }
 
-.pulse-ring { animation: pulse-ring 2s ease-in-out infinite; }
-
-@keyframes pop {
-  0%   { transform: scale(1); }
-  40%  { transform: scale(0.93); }
-  70%  { transform: scale(1.04); }
-  100% { transform: scale(1); }
+/* ==========================================================================
+   Module « Sorties » : curseur 0-10 (cible tactile ≥ 44 px, rempli lavande, thème clair et sombre)
+   ========================================================================== */
+.nu-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
 }
-
-.pop { animation: pop 0.3s ease-out; }
+.nu-range:focus-visible { outline: 3px solid rgb(var(--focus)); outline-offset: 2px; border-radius: 999px; }
+.nu-range::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(var(--lav)) var(--pct, 0%), rgb(var(--mist)) var(--pct, 0%));
+}
+.nu-range::-moz-range-track {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(var(--lav)) var(--pct, 0%), rgb(var(--mist)) var(--pct, 0%));
+}
+.nu-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  margin-top: -11px;
+  border-radius: 999px;
+  border: 3px solid #fff;
+  background: rgb(var(--lav));
+  box-shadow: 0 3px 0 rgb(var(--lav-d)), 0 6px 12px rgb(var(--shadow) / 0.2);
+}
+.nu-range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 3px solid #fff;
+  background: rgb(var(--lav));
+  box-shadow: 0 3px 0 rgb(var(--lav-d)), 0 6px 12px rgb(var(--shadow) / 0.2);
+}

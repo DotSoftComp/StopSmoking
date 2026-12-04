@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8CD3FF">
+<title>Hors ligne · Nuageou</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1B2B4B; --ink-2: #4B5E80; --mint: #2EC4A6; --mint-d: #1B9A82; --mint-ink: #06352D; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #8CD3FF 0%, #D9F1FF 58%, #FFF4DA 100%);
+    color: var(--ink); font-family: ui-rounded, "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: linear-gradient(180deg, #0A1128 0%, #111C42 58%, #1B2A5C 100%); color: #EAF1FF; }
+    p { color: #BECCE8; }
+  }
+  main { max-width: 22rem; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  svg { width: 170px; height: auto; animation: float 4.4s ease-in-out infinite; }
+  h1 { margin: 4px 0 0; font-size: 1.7rem; line-height: 1.2; }
+  p { margin: 0; font-size: 1.05rem; line-height: 1.45; color: var(--ink-2); font-weight: 700; }
+  a.btn {
+    margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 1.6rem;
+    border-radius: 18px; background: var(--mint); color: var(--mint-ink); font-weight: 800; font-size: 1.05rem; text-decoration: none;
+    box-shadow: 0 5px 0 var(--mint-d); margin-bottom: 5px;
+  }
+  a.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--mint-d); }
+  a.btn:focus-visible { outline: 3px solid #4A3FC4; outline-offset: 4px; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 -8 200 178" role="img" aria-label="Souffle, le petit nuage, endormi">
+    <ellipse cx="100" cy="158" rx="52" ry="6" fill="#1B2B4B" opacity=".14"/>
+    <g fill="#C9DAF0" stroke="#C9DAF0" stroke-width="9" stroke-linejoin="round">
+      <circle cx="66" cy="96" r="28"/><circle cx="100" cy="78" r="38"/><circle cx="136" cy="96" r="30"/><rect x="44" y="100" width="112" height="48" rx="24"/>
+      <ellipse cx="44" cy="130" rx="10" ry="7" transform="rotate(10 44 130)"/><ellipse cx="156" cy="130" rx="10" ry="7" transform="rotate(-10 156 130)"/>
+    </g>
+    <g fill="#FFFFFF">
+      <circle cx="66" cy="96" r="28"/><circle cx="100" cy="78" r="38"/><circle cx="136" cy="96" r="30"/><rect x="44" y="100" width="112" height="48" rx="24"/>
+      <ellipse cx="44" cy="130" rx="10" ry="7" transform="rotate(10 44 130)"/><ellipse cx="156" cy="130" rx="10" ry="7" transform="rotate(-10 156 130)"/>
+    </g>
+    <ellipse cx="64" cy="124" rx="9" ry="6" fill="#FF9FB5" opacity=".7"/><ellipse cx="136" cy="124" rx="9" ry="6" fill="#FF9FB5" opacity=".7"/>
+    <path d="M72 108 Q80 116 88 108" fill="none" stroke="#1B2B4B" stroke-width="5" stroke-linecap="round"/>
+    <path d="M112 108 Q120 116 128 108" fill="none" stroke="#1B2B4B" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="100" cy="127" rx="5" ry="4" fill="#1B2B4B"/>
+    <text x="158" y="58" font-family="sans-serif" font-weight="700" font-size="24" fill="#5A6C8F">z</text>
+    <text x="174" y="40" font-family="sans-serif" font-weight="700" font-size="16" fill="#5A6C8F">z</text>
+  </svg>
+  <h1>Souffle fait une petite sieste</h1>
+  <p>Pas de connexion pour le moment. Tes données restent sur ton téléphone, rien n'est perdu.</p>
+  <a class="btn" href="/" onclick="location.reload(); return false;">Réessayer</a>
+</main>
+</body>
+</html>

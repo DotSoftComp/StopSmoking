@@ -1,0 +1,1046 @@
+<title>Refonte Souffle</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: page de travail en colonne large, planche DA puis maquettes de téléphone côte à côte, audit en grille deux colonnes. */
+:root {
+  --bg: #EAF4FF;
+  --surface: #FFFFFF;
+  --ink: #1B2B4B;
+  --ink-2: #4B5E80;
+  --line: #D3E2F5;
+  --accent: #1B9A82;
+  --accent-soft: #D6F5EE;
+  --warn: #B25E00;
+  --warn-soft: #FFEBCB;
+  --bad: #A8324A;
+  --bad-soft: #FFDDE4;
+  --info: #4A3FC4;
+  --info-soft: #E4E0FF;
+  --code-bg: #F2F7FE;
+
+  --f-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --f-body: "Nunito", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  /* palette de l'application, identique en clair et en sombre */
+  --a-mint: #2EC4A6;  --a-mint-d: #1B9A82;
+  --a-sun: #FFC53D;   --a-sun-d: #D99A00;
+  --a-lav: #8E7CFF;   --a-lav-d: #6657D6;
+  --a-ink: #1B2B4B;   --a-ink-2: #5A6C8F;
+  --a-card: #FFFFFF;  --a-mist: #E3ECF7;
+  --a-sky-1: #8CD3FF; --a-sky-2: #D9F1FF; --a-sky-3: #FFF4DA;
+  --phone: #0E1730;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1830; --surface: #172545; --ink: #EAF1FF; --ink-2: #A5B6D6; --line: #263A66;
+    --accent: #4FDBBE; --accent-soft: #13403F; --warn: #FFB75A; --warn-soft: #4A3512;
+    --bad: #FF8FA6; --bad-soft: #4A1C2A; --info: #B4A9FF; --info-soft: #2C2766; --code-bg: #101D3A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1830; --surface: #172545; --ink: #EAF1FF; --ink-2: #A5B6D6; --line: #263A66;
+  --accent: #4FDBBE; --accent-soft: #13403F; --warn: #FFB75A; --warn-soft: #4A3512;
+  --bad: #FF8FA6; --bad-soft: #4A1C2A; --info: #B4A9FF; --info-soft: #2C2766; --code-bg: #101D3A;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 16px; line-height: 1.55;
+  padding-block: 28px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin-inline: auto; display: flex; flex-direction: column; gap: 72px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); }
+h2 { font-size: clamp(1.6rem, 3.6vw, 2.2rem); }
+h3 { font-size: 1.15rem; }
+p { margin: 0; max-width: 68ch; }
+.lead { font-size: 1.15rem; color: var(--ink-2); }
+.eyebrow { font-size: .78rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+code, .mono { font-family: var(--f-mono); font-size: .82em; }
+section { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.sec-head { display: flex; flex-direction: column; gap: 8px; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; }
+.hero-art { background: linear-gradient(180deg, var(--a-sky-1), var(--a-sky-2) 70%, var(--a-sky-3)); border-radius: 36px; padding: 24px; display: flex; justify-content: center; align-items: center; min-height: 320px; position: relative; overflow: hidden; }
+.hero-art svg { width: min(300px, 80%); height: auto; animation: float 4s ease-in-out infinite; }
+.hero-text { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .hero-art svg { animation: none; } }
+@media (max-width: 780px) { .hero { grid-template-columns: 1fr; } }
+
+/* audit */
+.audit-group { display: flex; flex-direction: column; gap: 12px; }
+.audit-group > h3 { display: flex; align-items: center; gap: 10px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.item b { font-weight: 800; }
+.item .ref { color: var(--ink-2); font-family: var(--f-mono); font-size: .76rem; overflow-wrap: anywhere; }
+.item .fix { color: var(--accent); font-weight: 700; font-size: .92rem; }
+.pill { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; width: fit-content; }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.info { background: var(--info-soft); color: var(--info); }
+.pill.ok { background: var(--accent-soft); color: var(--accent); }
+
+/* principes */
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.principle { background: var(--surface); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); }
+.principle h3 { color: var(--accent); }
+
+/* DA */
+.da { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel.full { grid-column: 1 / -1; }
+@media (max-width: 780px) { .da { grid-template-columns: 1fr; } }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.sw { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; }
+.sw i { display: block; height: 56px; border-radius: 16px; }
+.sw span { color: var(--ink-2); font-family: var(--f-mono); font-size: .72rem; }
+.type-sample .d { font-family: var(--f-display); font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+.type-sample .b { font-size: 1rem; color: var(--ink-2); }
+.btn-demo { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.btn3d { font-family: var(--f-display); font-weight: 600; color: #fff; background: var(--a-mint); border: 0; border-radius: 18px; padding: 13px 22px; box-shadow: 0 5px 0 var(--a-mint-d); cursor: pointer; font-size: 1rem; transition: transform .08s, box-shadow .08s; }
+.btn3d:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--a-mint-d); }
+.btn3d.sun { background: var(--a-sun); color: #5A3D00; box-shadow: 0 5px 0 var(--a-sun-d); }
+.btn3d.sun:active { box-shadow: 0 1px 0 var(--a-sun-d); }
+.btn3d.ghost { background: var(--a-card); color: var(--a-ink); box-shadow: 0 5px 0 var(--a-mist); border: 2px solid var(--a-mist); }
+.btn3d.ghost:active { box-shadow: 0 1px 0 var(--a-mist); }
+.btn3d:focus-visible { outline: 3px solid var(--a-lav); outline-offset: 3px; }
+.moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.mood { background: linear-gradient(180deg, var(--a-sky-1), var(--a-sky-2)); border-radius: 20px; padding: 10px 6px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mood svg { width: 100%; max-width: 120px; height: auto; }
+.mood span { font-family: var(--f-display); font-size: .85rem; color: var(--a-ink); text-align: center; }
+.mood small { color: var(--a-ink-2); font-size: .72rem; text-align: center; padding-inline: 6px; }
+
+/* téléphones */
+.phones { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; }
+.phone-col { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 300px; max-width: 100%; }
+.phone-col > p { text-align: center; font-size: .9rem; color: var(--ink-2); }
+.phone-col > h3 { text-align: center; }
+.phone { width: 300px; max-width: 100%; height: 600px; background: var(--phone); border-radius: 44px; padding: 9px; box-shadow: 0 18px 40px rgba(14,23,48,.28); }
+.screen { width: 100%; height: 100%; border-radius: 36px; overflow: hidden; position: relative; display: flex; flex-direction: column; color: var(--a-ink); font-size: 13px; line-height: 1.35; }
+.screen * { min-width: 0; }
+.s-day { background: linear-gradient(180deg, var(--a-sky-1) 0%, var(--a-sky-2) 55%, var(--a-sky-3) 100%); }
+.s-dusk { background: linear-gradient(180deg, #4B4A9E 0%, #8E7CFF 45%, #FFB88A 100%); color: #fff; }
+.s-paper { background: #F4F9FF; }
+.notch { height: 24px; display: flex; justify-content: space-between; align-items: center; padding: 8px 22px 0; font-size: 11px; font-weight: 800; flex: none; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px 0; flex: none; }
+.chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,.85); color: var(--a-ink); border-radius: 99px; padding: 4px 10px 4px 7px; font-family: var(--f-display); font-weight: 600; font-size: 13px; }
+.chip svg { width: 16px; height: 16px; }
+.s-body { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 16px 0; gap: 8px; min-height: 0; }
+.s-body svg.mascot { width: 150px; height: auto; flex: none; }
+.big { font-family: var(--f-display); font-weight: 700; font-size: 46px; line-height: 1; color: var(--a-ink); }
+.big small { font-size: 20px; color: var(--a-ink-2); font-weight: 500; }
+.sub { color: var(--a-ink-2); font-weight: 700; font-size: 12.5px; text-align: center; }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 220px; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: inset 0 0 0 2px rgba(27,43,75,.12); }
+.dots i.f { background: var(--a-ink); box-shadow: none; opacity: .72; }
+.dots i.n { box-shadow: inset 0 0 0 2.5px var(--a-mint-d); background: #fff; }
+.tl { width: 100%; background: rgba(255,255,255,.82); border-radius: 16px; padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
+.tl-bar { position: relative; height: 18px; background: var(--a-mist); border-radius: 9px; }
+.tl-bar .win { position: absolute; top: 0; bottom: 0; background: var(--a-mint); opacity: .38; border-radius: 9px; }
+.tl-bar .sm { position: absolute; top: 3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--a-ink); opacity: .75; }
+.tl-bar .now { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--a-lav-d); border-radius: 2px; }
+.tl-lbl { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; color: var(--a-ink-2); }
+.actions { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; width: 100%; flex: none; }
+.actions .btn3d { width: 100%; padding: 11px; font-size: 15px; }
+.tabs { display: flex; justify-content: space-around; align-items: flex-end; background: #fff; padding: 6px 6px 10px; border-top: 2px solid var(--a-mist); flex: none; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 9.5px; font-weight: 800; color: var(--a-ink-2); width: 52px; }
+.tab svg { width: 22px; height: 22px; }
+.tab.on { color: var(--a-mint-d); }
+.tab.fab { margin-top: -22px; }
+.tab.fab .c { width: 50px; height: 50px; border-radius: 50%; background: var(--a-lav); box-shadow: 0 4px 0 var(--a-lav-d); display: flex; align-items: center; justify-content: center; }
+.tab.fab svg { stroke: #fff; width: 26px; height: 26px; }
+/* écran envie */
+.ring { position: relative; width: 190px; height: 190px; display: flex; align-items: center; justify-content: center; }
+.ring .halo { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,.04) 70%); animation: breathe 10s ease-in-out infinite; }
+.ring .t { position: absolute; bottom: 16px; font-family: var(--f-display); font-weight: 700; font-size: 22px; }
+@keyframes breathe { 0%,100% { transform: scale(.82); } 50% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ring .halo { animation: none; } }
+.reason { background: rgba(255,255,255,.16); border-radius: 16px; padding: 10px 12px; text-align: center; font-size: 12.5px; }
+.reason b { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.on-dusk .btn3d.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); box-shadow: none; }
+/* calendrier */
+.cal-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px 4px; font-family: var(--f-display); font-weight: 600; font-size: 18px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 6px 14px; }
+.cal b { text-align: center; font-size: 10px; color: var(--a-ink-2); font-weight: 800; }
+.cal i { aspect-ratio: 1; border-radius: 10px; font-style: normal; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+.cal .u { background: #BFEFE3; color: #0F6B59; }
+.cal .a { background: #D9D2FF; color: #4A3FC4; }
+.cal .o { background: repeating-linear-gradient(45deg, #E3ECF7, #E3ECF7 4px, #F4F9FF 4px, #F4F9FF 8px); color: var(--a-ink-2); }
+.cal .t { background: #fff; box-shadow: inset 0 0 0 3px var(--a-mint); color: var(--a-ink); }
+.cal .z { background: transparent; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; padding: 2px 16px; font-size: 10.5px; font-weight: 700; color: var(--a-ink-2); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+.sheet { margin-top: auto; background: #fff; border-radius: 26px 26px 0 0; padding: 12px 14px 14px; box-shadow: 0 -8px 24px rgba(27,43,75,.14); display: flex; flex-direction: column; gap: 8px; flex: none; }
+.sheet h4 { margin: 0; font-family: var(--f-display); font-size: 15px; font-weight: 600; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #F4F9FF; border-radius: 12px; padding: 8px 10px; font-weight: 700; font-size: 12px; }
+.row em { font-style: normal; font-family: var(--f-display); background: #fff; border-radius: 8px; padding: 2px 8px; box-shadow: inset 0 0 0 2px var(--a-mist); }
+.sheet .btn3d { padding: 9px; font-size: 13px; }
+.sheet .two { display: flex; gap: 8px; }
+.sheet .two .btn3d { flex: 1; }
+/* parcours */
+.path { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; position: relative; overflow: hidden; }
+.node { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--f-display); font-weight: 700; font-size: 18px; flex: none; position: relative; }
+.node.done { background: var(--a-mint); color: #fff; box-shadow: 0 5px 0 var(--a-mint-d); }
+.node.cur { background: var(--a-sun); color: #5A3D00; box-shadow: 0 5px 0 var(--a-sun-d); width: 64px; height: 64px; font-size: 22px; }
+.node.lock { background: var(--a-mist); color: #9BAAC8; box-shadow: 0 5px 0 #CAD8EC; }
+.node .guy { position: absolute; right: 74px; top: -20px; width: 74px; }
+.node:nth-child(odd) { transform: translateX(-34px); }
+.node:nth-child(even) { transform: translateX(34px); }
+.node.chest { border-radius: 16px; }
+.path-title { text-align: center; font-family: var(--f-display); font-size: 15px; font-weight: 600; padding: 10px 16px 0; flex: none; }
+.path-title small { display: block; font-family: var(--f-body); font-weight: 700; font-size: 11px; color: var(--a-ink-2); }
+
+/* garde-robe */
+.wd { display: grid; grid-template-columns: minmax(250px, 340px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 780px) { .wd { grid-template-columns: 1fr; } }
+.wd-preview { background: linear-gradient(180deg, var(--a-sky-1), var(--a-sky-2) 70%, var(--a-sky-3)); border-radius: 28px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--a-ink); }
+.wd-preview svg { width: 100%; max-width: 270px; height: auto; }
+.wd-name { font-family: var(--f-display); font-size: 1.6rem; font-weight: 700; }
+.wd-meta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.wd-flavor { font-size: .9rem; text-align: center; color: var(--a-ink-2); font-weight: 700; max-width: 28ch; }
+.wd-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.wd-actions .btn3d { padding: 10px 16px; font-size: .9rem; }
+.wd-controls { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.grp h4 { margin: 0 0 8px; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn { font-family: var(--f-body); font-weight: 800; font-size: .85rem; background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: 14px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.chip-btn:focus-visible { outline: 3px solid var(--a-lav); outline-offset: 2px; }
+.chip-btn svg { width: 38px; height: auto; flex: none; }
+.rdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.rar, .tp { display: inline-flex; align-items: center; gap: 5px; font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 9px; border-radius: 99px; background: var(--code-bg); color: var(--ink-2); border: 1px solid var(--line); }
+.rar::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.wd-preview .rar, .wd-preview .tp { background: rgba(255,255,255,.85); color: var(--a-ink-2); border-color: transparent; }
+.week { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.wcard { background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.wcard.today { border-color: var(--accent); }
+.wcard b { font-family: var(--f-display); font-weight: 600; font-size: .85rem; }
+.wcard svg { width: 100%; max-width: 100px; height: auto; }
+.wcard span { font-size: .74rem; color: var(--ink-2); font-weight: 700; }
+.dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.dcard { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.dnum { color: var(--ink-2); align-self: flex-start; }
+.dart { width: 100%; background: linear-gradient(180deg, var(--a-sky-1), var(--a-sky-2)); border-radius: 16px; padding: 6px; display: flex; justify-content: center; }
+.dart svg { width: 100%; max-width: 120px; height: auto; }
+.dname { font-family: var(--f-display); font-weight: 600; }
+.dmeta { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.dcard.locked .dart svg { filter: brightness(0) opacity(.28); }
+.evo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.evo .dcard { width: 170px; }
+.evo .arrow { font-family: var(--f-display); font-size: 1.8rem; color: var(--accent); }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: .92rem; }
+
+/* moteur */
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 16px; padding: 16px; overflow-x: auto; font-family: var(--f-mono); font-size: .8rem; line-height: 1.6; color: var(--ink); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: .92rem; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-display); font-weight: 600; font-size: .85rem; color: var(--ink-2); background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+.rec { background: var(--accent-soft); }
+ul.plain { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; }
+.roadmap { display: flex; flex-direction: column; gap: 12px; }
+.phase { display: grid; grid-template-columns: 150px 1fr; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 18px 20px; }
+.phase h3 { color: var(--accent); }
+.phase .size { font-size: .8rem; color: var(--ink-2); font-weight: 800; margin-top: 4px; }
+@media (max-width: 640px) { .phase { grid-template-columns: 1fr; gap: 8px; } }
+.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.decision { background: var(--surface); border: 2px solid var(--line); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.decision b.q { font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; }
+.decision .reco { color: var(--accent); font-weight: 800; }
+.themebtn { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 20; }
+.themebtn button { font-family: var(--f-display); font-weight: 600; background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: 99px; padding: 8px 14px; cursor: pointer; }
+.themebtn button:focus-visible { outline: 3px solid var(--a-lav); outline-offset: 2px; }
+.note { font-size: .88rem; color: var(--ink-2); }
+</style>
+
+<div class="wrap">
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="hero-text">
+    <span class="eyebrow">Stop Smoking, version 2</span>
+    <h1>Souffle, un petit nuage qui respire mieux à mesure que tu fumes moins.</h1>
+    <p class="lead">Audit du code actuel, direction artistique, mascotte, écrans clés, moteur de calcul et plan de refonte. Tout part d'un constat : l'app compte des cigarettes, alors qu'elle devrait accompagner une personne.</p>
+  </div>
+  <div class="hero-art" id="hero-mascot" aria-label="Souffle, la mascotte, sourit"></div>
+</section>
+
+<!-- ============ AUDIT ============ -->
+<section id="audit">
+  <div class="sec-head">
+    <span class="eyebrow">1 · Audit</span>
+    <h2>Ce qui casse, avec la preuve dans le code</h2>
+    <p class="lead">Chaque point renvoie à un fichier lu. Les quatre premiers expliquent à eux seuls tes remarques sur les jours impossibles à sauter, la fin de journée et le rattrapage.</p>
+  </div>
+
+  <div class="audit-group">
+    <h3><span class="pill bad">Bloquant</span> Logique métier</h3>
+    <div class="cards">
+      <div class="item"><b>La limite du jour 2 est fausse</b><p>On additionne 6 jours puis on divise par 7. Après un premier jour à 20 cigarettes, la limite du lendemain tombe à 3.</p><span class="ref">src/lib/goals.ts:8-15</span><span class="fix">Plan par paliers, indépendant de la moyenne.</span></div>
+      <div class="item"><b>Sauter un jour fait s'effondrer l'objectif</b><p>Un jour sans ouverture de l'app compte pour 0 cigarette dans la moyenne. L'objectif baisse tout seul et aucun jour ne peut être mis en pause.</p><span class="ref">src/lib/goals.ts:8-14 · storage.ts:120-126</span><span class="fix">Statut explicite par jour : suivi, off, clôturé.</span></div>
+      <div class="item"><b>Les jours suivent l'heure UTC</b><p><code>toISOString()</code> décale la date. En France l'été, une cigarette à 01h30 est comptée la veille, et il n'existe aucune heure de fin de journée.</p><span class="ref">src/lib/storage.ts:70-82</span><span class="fix">Jour logique avec heure de bascule réglable.</span></div>
+      <div class="item"><b>Le bouton se bloque quand on a vraiment fumé</b><p>Avec un délai minimum actif, « J'ai fumé » est grisé. Si elle fume quand même, la cigarette n'est pas enregistrée et les chiffres deviennent faux.</p><span class="ref">MainScreen.tsx:188-202</span><span class="fix">Toujours enregistrer. Le délai devient un défi « j'ai envie ».</span></div>
+      <div class="item"><b>Le rattrapage ne marche que pour aujourd'hui</b><p>Le champ heure est toujours rattaché à la date du jour. Impossible de corriger hier ou d'ajouter 3 cigarettes oubliées dans l'après-midi.</p><span class="ref">SmokesEditModal.tsx:28-33</span><span class="fix">Choix du jour, ajout par plage horaire, bilan du soir.</span></div>
+      <div class="item"><b>La réduction est appliquée chaque jour</b><p>Le taux est présenté « par semaine » mais la moyenne glissante est réduite à chaque calcul, ce qui crée un effet cliquet.</p><span class="ref">src/lib/goals.ts:13-15</span><span class="fix">Un palier dure N jours suivis, puis le suivant s'ouvre.</span></div>
+      <div class="item"><b>Rien ne se met à jour à minuit</b><p>Aucun écouteur de retour d'application ni de changement de jour. L'écran reste sur la veille jusqu'à la prochaine action.</p><span class="ref">MainScreen.tsx:56-63</span><span class="fix">Horloge centrale et rafraîchissement au retour au premier plan.</span></div>
+    </div>
+  </div>
+
+  <div class="audit-group">
+    <h3><span class="pill warn">Important</span> PWA</h3>
+    <div class="cards">
+      <div class="item"><b>Les icônes d'installation n'existent pas</b><p>Le manifeste et la balise Apple pointent vers deux PNG absents de <code>/public</code>. Erreur 404, installation dégradée, écran d'accueil sans icône correcte.</p><span class="ref">layout.tsx:28 · manifest.ts:13-17</span><span class="fix">Jeu d'icônes complet, maskable, 180 pour Apple.</span></div>
+      <div class="item"><b>Les marges de l'iPhone ne s'appliquent pas</b><p>Le viewport n'a pas <code>viewport-fit=cover</code>, donc les marges de sécurité valent 0. Le zoom est aussi interdit, ce qui nuit à l'accessibilité.</p><span class="ref">layout.tsx:16-22</span><span class="fix">Viewport corrigé, zoom autorisé.</span></div>
+      <div class="item"><b>Le mode hors ligne est fragile</b><p>Seule la page « / » est mise en cache à l'installation. Les fichiers JavaScript n'y sont pas, et la mise à jour s'active sans prévenir.</p><span class="ref">public/sw.js:1-31</span><span class="fix">Service worker généré avec précache complet (Serwist).</span></div>
+      <div class="item"><b>Les données vivent dans localStorage</b><p>Sur iPhone, le stockage de Safari et celui de l'app installée sont séparés. Ce qui a été saisi avant l'installation disparaît. Aucune sauvegarde n'existe.</p><span class="ref">src/lib/storage.ts:40-66</span><span class="fix">IndexedDB, export JSON, puis synchronisation.</span></div>
+      <div class="item"><b>Pas de vibration, pas de notifications</b><p><code>navigator.vibrate</code> ne fait rien sur iOS Safari. Aucun rappel n'est possible sans serveur de notifications push.</p><span class="ref">MainScreen.tsx:69</span><span class="fix">Retour haptique de remplacement, Web Push en phase 5.</span></div>
+      <div class="item"><b>Des classes CSS sans effet</b><p><code>animate-in</code> et <code>slide-in-from-bottom-4</code> exigent un plugin absent du projet. Le titre dit aussi « Stop Smoking » ou « No Smoke » selon l'endroit.</p><span class="ref">PwaPrompt.tsx:60 · layout.tsx:6-14</span><span class="fix">Animations maison, nom unique, textes en français.</span></div>
+    </div>
+  </div>
+
+  <div class="audit-group">
+    <h3><span class="pill info">Produit et design</span> Ce qui manque pour que ce soit une vraie app</h3>
+    <div class="cards">
+      <div class="item"><b>Un seul écran</b><p>Pas d'historique, pas de calendrier, pas de statistiques par heure ou par déclencheur, pas d'économies, pas de bilan de journée, pas d'aide en cas d'envie.</p><span class="fix">5 onglets et un bouton « J'ai envie ».</span></div>
+      <div class="item"><b>Le fond devient rouge quand elle dépasse</b><p>Après un écart, la réaction idéale est la bienveillance. Un écran rouge pousse à abandonner (effet « tant pis, j'ai déjà craqué »).</p><span class="ref">goals.ts:29-37</span><span class="fix">Lavande douce et message d'encouragement, jamais de rouge.</span></div>
+      <div class="item"><b>Aucune identité visuelle</b><p>Palette Tailwind par défaut, polices système, emojis comme icônes, pas de mascotte, pas de récompense, pas de moment de joie.</p><span class="fix">Direction artistique « ciel » ci-dessous.</span></div>
+      <div class="item"><b>Annuler retire la mauvaise cigarette</b><p>L'annulation supprime la dernière cigarette de la journée, pas celle qui vient d'être ajoutée, par exemple après un rattrapage horodaté.</p><span class="ref">storage.ts:141-149</span><span class="fix">Annulation par identifiant.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRINCIPES ============ -->
+<section id="vision">
+  <div class="sec-head">
+    <span class="eyebrow">2 · Vision produit</span>
+    <h2>Cinq principes qui guident chaque écran</h2>
+  </div>
+  <div class="principles">
+    <div class="principle"><h3>Honnête avant tout</h3><p>« J'ai fumé » ne se bloque jamais. Un chiffre juste vaut mieux qu'un bouton qui interdit.</p></div>
+    <div class="principle"><h3>Zéro culpabilité</h3><p>Un écart n'est pas un échec. Pas de rouge, pas de série perdue : un bouclier absorbe les mauvais jours.</p></div>
+    <div class="principle"><h3>Ta journée, tes horaires</h3><p>Réveil à 8h, fin de journée à 2h ? Le jour logique suit son rythme et pas minuit.</p></div>
+    <div class="principle"><h3>Tout se rattrape</h3><p>Jour off, cigarettes oubliées, correction d'hier : chaque donnée reste modifiable, avec un bilan du soir.</p></div>
+    <div class="principle"><h3>Un jeu, pas un tableur</h3><p>Mascotte, gemmes, parcours, coffres et petits défis. L'envie devient un mini-jeu qu'on gagne en 5 minutes.</p></div>
+  </div>
+</section>
+
+<!-- ============ DA ============ -->
+<section id="da">
+  <div class="sec-head">
+    <span class="eyebrow">3 · Direction artistique</span>
+    <h2>Le ciel est l'application</h2>
+    <p class="lead">Fumée devient nuage, nuage devient air frais. L'arrière-plan suit l'heure de sa journée, de l'aube à la nuit, et la mascotte s'éclaircit avec ses progrès. Style des jeux mobiles gratuits : formes épaisses, boutons en relief, couleurs franches, animations à ressort.</p>
+  </div>
+
+  <div class="da">
+    <div class="panel">
+      <h3>Palette « Ciel & Menthe »</h3>
+      <div class="swatches">
+        <div class="sw"><i style="background:var(--a-mint)"></i>Menthe, action<span>#2EC4A6</span></div>
+        <div class="sw"><i style="background:var(--a-sun)"></i>Soleil, récompense<span>#FFC53D</span></div>
+        <div class="sw"><i style="background:var(--a-lav)"></i>Lavande, envie et écart<span>#8E7CFF</span></div>
+        <div class="sw"><i style="background:var(--a-sky-1)"></i>Ciel du jour<span>#8CD3FF</span></div>
+        <div class="sw"><i style="background:var(--a-ink)"></i>Encre bleue, texte<span>#1B2B4B</span></div>
+        <div class="sw"><i style="background:var(--a-mist);box-shadow:inset 0 0 0 1px var(--line)"></i>Brume, surfaces<span>#E3ECF7</span></div>
+      </div>
+      <p class="note">Aucun rouge dans l'interface. Le dépassement passe en lavande. Mode sombre : le ciel devient la nuit, la mascotte garde ses couleurs.</p>
+    </div>
+
+    <div class="panel type-sample">
+      <h3>Typographie</h3>
+      <div class="d">Fredoka 700</div>
+      <div class="b">Titres, chiffres et boutons : arrondie, épaisse, joyeuse, lisible en grand.</div>
+      <div style="font-family:var(--f-body);font-weight:800;font-size:1.25rem">Nunito 400 / 700 / 800</div>
+      <div class="b">Texte courant et libellés : douce, très lisible sur petit écran.</div>
+      <p class="note">Les deux sont gratuites et chargées avec next/font, donc servies depuis l'app et disponibles hors ligne.</p>
+    </div>
+
+    <div class="panel full">
+      <h3>Boutons en relief et mouvement</h3>
+      <div class="btn-demo">
+        <button class="btn3d" type="button">J'ai envie</button>
+        <button class="btn3d sun" type="button">Récupérer le coffre</button>
+        <button class="btn3d ghost" type="button">J'ai fumé</button>
+        <span class="note">Appuie : le bouton s'enfonce de 4 px. Valeurs à reprendre : rayon 18-28 px, ombre pleine de 5 px, ressort 180 / 14.</span>
+      </div>
+      <ul class="plain note">
+        <li>Un seul bouton principal par écran, les actions secondaires en contour.</li>
+        <li>Chaque victoire déclenche : rebond de la mascotte, pluie de confettis, compteur qui monte, vibration quand l'appareil le permet.</li>
+        <li>Transitions d'écran à ressort, respect de la préférence « réduire les animations ».</li>
+      </ul>
+    </div>
+
+    <div class="panel full">
+      <h3>Souffle, la mascotte</h3>
+      <p>Un petit nuage rond aux grands yeux. Il remplace l'image de la fumée par celle du souffle et du ciel dégagé. Il ne juge jamais : quand elle craque, il se rapproche et la console. Une expression par moment clé :</p>
+      <div class="moods" id="moods"></div>
+      <h3 style="margin-top:6px">Évolution selon la progression</h3>
+      <p class="note">La mascotte part d'un nuage gris-bleu, un peu fatigué, puis s'éclaircit à chaque palier. Le dernier stade fait apparaître un arc-en-ciel. Le niveau reflète les jours accumulés, jamais une punition en cas d'écart.</p>
+      <div class="moods" id="stages"></div>
+      <p class="note">Pistes alternatives : <b>Pousse</b>, une jeune pousse qui devient arbre (les bronches ressemblent à un arbre), ou un <b>petit dragon</b>. Le dragon est écarté, car l'image d'une créature qui souffle de la fumée peut raviver l'envie.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GARDE-ROBE ============ -->
+<section id="garde-robe">
+  <div class="sec-head">
+    <span class="eyebrow">4 · Garde-robe et créatures</span>
+    <h2>Souffle change chaque jour</h2>
+    <p class="lead">Chaque matin, un nouveau Souffle apparaît : une forme de créature et une tenue, tirées à partir de la date, donc identiques toute la journée. On les débloque en progressant. Dix créatures originales (aucun personnage existant) et treize accessoires pour voir le potentiel. Essaie le sélecteur.</p>
+  </div>
+
+  <div class="wd">
+    <div class="wd-preview">
+      <div id="wd-svg"></div>
+      <div class="wd-name" id="wd-name"></div>
+      <div class="wd-meta" id="wd-meta"></div>
+      <div class="wd-flavor" id="wd-flavor"></div>
+      <div class="wd-actions">
+        <button class="btn3d" type="button" id="wd-today">Souffle du jour</button>
+        <button class="btn3d sun" type="button" id="wd-random">Surprise</button>
+      </div>
+    </div>
+    <div class="wd-controls" id="wd-controls"></div>
+  </div>
+
+  <h3>Les 7 prochains jours</h3>
+  <div class="week" id="week"></div>
+
+  <h3>Le Nuagédex</h3>
+  <p class="note">Une collection à compléter. Chaque forme a un type et une rareté. Deux cases restent cachées pour garder une part de surprise.</p>
+  <div class="dex" id="dex"></div>
+
+  <h3>Une évolution de forme</h3>
+  <p class="note">Une forme évolue à certains paliers du parcours : elle grandit, gagne un éclair sur le front, puis une aura au dernier niveau.</p>
+  <div class="evo" id="evo"></div>
+
+  <h3>Comment on débloque</h3>
+  <div class="rules">
+    <div class="rule"><span class="rar" style="--c:#2EC4A6">Commun</span>Premiers paliers du parcours et récompenses du départ.</div>
+    <div class="rule"><span class="rar" style="--c:#4DA3FF">Rare</span>Une série de 7 jours suivis, ou 10 envies résistées.</div>
+    <div class="rule"><span class="rar" style="--c:#8E7CFF">Épique</span>30 jours suivis, ou un palier difficile franchi.</div>
+    <div class="rule"><span class="rar" style="--c:#FFC53D">Légendaire</span>L'objectif final atteint.</div>
+  </div>
+  <p class="note">Le tirage du jour ne puise que dans ce qui est débloqué. Un look ne se perd jamais, même après un écart.</p>
+</section>
+
+<!-- ============ ÉCRANS ============ -->
+<section id="ecrans">
+  <div class="sec-head">
+    <span class="eyebrow">5 · Écrans clés</span>
+    <h2>Quatre écrans pour résoudre tes quatre frustrations</h2>
+    <p class="lead">Maquettes d'intention, pas encore le code. Données d'exemple.</p>
+  </div>
+
+  <div class="phones">
+
+    <!-- Accueil -->
+    <div class="phone-col">
+      <h3>Accueil</h3>
+      <div class="phone"><div class="screen s-day">
+        <div class="notch"><span>18:05</span><span>●●●</span></div>
+        <div class="topbar">
+          <span class="chip"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#FF8A3D"/></svg>7 jours</span>
+          <span class="chip"><svg viewBox="0 0 24 24"><path d="M12 2l8 7-8 13L4 9z" fill="#5BC8FF"/><path d="M4 9h16l-8 13z" fill="#2E9FE0"/></svg>240</span>
+        </div>
+        <div class="s-body">
+          <div data-mascot="happy" data-tone="1" class="mascot-slot"></div>
+          <div class="big">7<small> / 12</small></div>
+          <div class="dots" id="dots"></div>
+          <div class="sub">Prochaine fenêtre dans 20 min.<br>Tu peux attendre, ou la noter quand tu veux.</div>
+          <div class="tl">
+            <div class="tl-bar" id="tl"></div>
+            <div class="tl-lbl"><span>08:00</span><span>Fin de journée 02:00</span></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn3d" type="button" style="background:var(--a-lav);box-shadow:0 5px 0 var(--a-lav-d)">J'ai envie</button>
+          <button class="btn3d ghost" type="button">J'ai fumé</button>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Aujourd'hui</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19c0-5 14-5 14-10M5 19h.01M19 9h.01"/></svg>Parcours</div>
+          <div class="tab fab"><div class="c"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/></svg></div></div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>Moi</div>
+        </div>
+      </div></div>
+      <p>Le budget devient une rangée de bulles. La frise montre sa vraie journée, du réveil à l'heure de fin choisie. « J'ai fumé » reste toujours actif.</p>
+    </div>
+
+    <!-- Envie -->
+    <div class="phone-col">
+      <h3>J'ai envie</h3>
+      <div class="phone"><div class="screen s-dusk on-dusk">
+        <div class="notch"><span>18:07</span><span>●●●</span></div>
+        <div class="s-body" style="justify-content:center;gap:12px">
+          <div class="sub" style="color:#fff;font-size:14px">Cohérence cardiaque<br>5 s d'inspiration, 5 s d'expiration</div>
+          <div class="ring">
+            <div class="halo"></div>
+            <div data-mascot="calm" data-tone="1" class="mascot-slot" style="width:110px"></div>
+            <div class="t" id="cc-label">Inspire… 5</div>
+          </div>
+          <div class="big" style="color:#fff">02:48</div>
+          <div class="reason"><b>Ma raison</b>« Courir 5 km sans m'arrêter. »</div>
+        </div>
+        <div class="actions">
+          <button class="btn3d sun" type="button">J'ai tenu +20</button>
+          <button class="btn3d ghost" type="button">J'ai fumé quand même</button>
+        </div>
+      </div></div>
+      <p>Mode cohérence cardiaque : 5 s d'inspiration, 5 s d'expiration, de 3 à 5 minutes. Le cercle et le texte tournent en direct sur la maquette. Sa raison reste en bas, des gemmes récompensent l'envie tenue, aucun reproche si elle fume.</p>
+    </div>
+
+    <!-- Journal -->
+    <div class="phone-col">
+      <h3>Journal et rattrapage</h3>
+      <div class="phone"><div class="screen s-paper">
+        <div class="notch"><span>18:09</span><span>●●●</span></div>
+        <div class="cal-head"><span>Octobre</span><span style="font-size:12px;color:var(--a-ink-2);font-family:var(--f-body);font-weight:800">Jours off : 2</span></div>
+        <div class="cal" id="cal"></div>
+        <div class="legend">
+          <span style="--c:#BFEFE3">Sous le budget</span>
+          <span style="--c:#D9D2FF">Au-dessus</span>
+          <span style="--c:#CAD8EC">Jour off</span>
+        </div>
+        <div class="sheet">
+          <h4>Samedi 17 · 9 cigarettes</h4>
+          <div class="row"><span>Cigarettes oubliées ?</span><em>3</em></div>
+          <div class="row"><span>Entre</span><em>14:00</em><span>et</span><em>18:00</em></div>
+          <div class="two">
+            <button class="btn3d" type="button">Ajouter</button>
+            <button class="btn3d ghost" type="button">Jour off</button>
+          </div>
+        </div>
+      </div></div>
+      <p>Choisis n'importe quel jour. Ajoute des oubliées sur une plage horaire, marque un jour off, ou corrige. Les jours off ne comptent ni dans les stats ni dans le plan.</p>
+    </div>
+
+    <!-- Parcours -->
+    <div class="phone-col">
+      <h3>Parcours</h3>
+      <div class="phone"><div class="screen s-day">
+        <div class="notch"><span>18:12</span><span>●●●</span></div>
+        <div class="path-title">Palier 3 : de 14 à 12 par jour<small>Encore 3 jours suivis pour ouvrir le suivant</small></div>
+        <div class="path" id="path"></div>
+        <div class="tabs">
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/></svg>Aujourd'hui</div>
+          <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 19c0-5 14-5 14-10M5 19h.01M19 9h.01"/></svg>Parcours</div>
+          <div class="tab fab"><div class="c"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/></svg></div></div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</div>
+          <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>Moi</div>
+        </div>
+      </div></div>
+      <p>Le plan est un chemin à étapes, comme les apps d'apprentissage. Un palier dure plusieurs jours suivis. Elle peut rester sur un palier, jamais d'effet cliquet.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Réglage du rythme, pour la fin de journée</h3>
+    <p>À l'inscription puis dans « Moi » : <b>Je me lève vers</b> 08:00 · <b>Ma journée se termine vers</b> 02:00. Une cigarette à 01:30 appartient alors à la journée d'avant. Le bilan du soir se propose à cette heure-là : « Ta journée est finie, tout est noté ? ».</p>
+  </div>
+</section>
+
+<!-- ============ MOTEUR ============ -->
+<section id="moteur">
+  <div class="sec-head">
+    <span class="eyebrow">6 · Moteur et données</span>
+    <h2>Un cœur de calcul testé, séparé de l'interface</h2>
+    <p class="lead">Toute la logique tient dans un module pur, sans React, couvert par des tests automatisés : fuseaux horaires, passage à l'heure d'été, jours off, plan. C'est ce qui a manqué à la version actuelle.</p>
+  </div>
+  <div class="two-col">
+<pre>// Modèle de données (IndexedDB)
+Smoke   { id, ts, dayKey, trigger?, source: "live" | "rattrapage" }
+Day     { key, status: "suivi" | "off" | "clos", budget, closedAt? }
+Craving { id, ts, durationSec, outcome: "tenu" | "fumé", trigger? }
+Profile { baseline, target, wakeMin, cutoffMin, packPrice, why,
+          stepLength, stepSize, mascot, gems, xp, shields }</pre>
+<pre>// Jour logique : fin de journée réglable
+dayKey(ts, cutoffMin) =
+  localDate(ts - cutoffMin * 60_000)
+
+// Plan : fonction du jour de plan, pas d'une moyenne
+planDay  = nombre de jours "suivi" depuis le début
+budget   = max(target, baseline - stepSize * floor(planDay / stepLength))
+
+// Les jours "off" sortent des stats et du plan</pre>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <h3>Rattrapage</h3>
+      <ul class="plain">
+        <li>Ajout sur n'importe quel jour des 30 derniers.</li>
+        <li>Ajout « N cigarettes entre 14h et 18h », réparties dans la plage.</li>
+        <li>Bilan du soir : confirmer, compléter, clore la journée.</li>
+        <li>Annulation par identifiant, historique des modifications.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Jeu, sans pénalité</h3>
+      <ul class="plain">
+        <li>Gemmes et XP gagnés sur envie résistée, bilan fait, palier franchi.</li>
+        <li>Série de jours suivis, protégée par des boucliers gagnés chaque semaine.</li>
+        <li>Collection : accessoires pour Souffle, décors de ciel.</li>
+        <li>Aucun achat. Gratuit pour le moment, comme demandé.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Statistiques utiles</h3>
+      <ul class="plain">
+        <li>Courbe réel contre plan, avec la tendance sur 7 jours.</li>
+        <li>Carte des heures où elle fume le plus, par déclencheur (café, stress, pause, soirée).</li>
+        <li>Cigarettes évitées, argent économisé, délai avant la première du matin.</li>
+        <li>Jalons de santé, en wording prudent et sans promesse médicale.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Aide et sécurité</h3>
+      <ul class="plain">
+        <li>Page « Besoin d'aide ? » avec Tabac Info Service : <b class="mono">39 89</b>.</li>
+        <li>Mention claire : l'app accompagne, elle ne remplace pas un avis médical.</li>
+        <li>Export et import de sauvegarde en un geste.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Timer de la journée</h3>
+      <ul class="plain">
+        <li>Le budget est réparti entre son réveil et son heure de fin de journée : 18 h pour 12 cigarettes donnent une fenêtre toutes les 1 h 30.</li>
+        <li>Une fenêtre s'ouvre à la dernière cigarette plus l'intervalle. Si elle a pris de l'avance, la suivante glisse. Rien ne se bloque.</li>
+        <li>Deux modes : régulier (fenêtres égales) ou libre (seulement le budget restant).</li>
+        <li>Compte à rebours sur l'accueil et frise de la journée.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Cohérence cardiaque</h3>
+      <ul class="plain">
+        <li>Cycle de 5 s d'inspiration et 5 s d'expiration, soit 6 respirations par minute.</li>
+        <li>Durée de 3, 5 ou 10 minutes, rythme réglable (par exemple 4-6).</li>
+        <li>Cercle qui gonfle et dégonfle, vibration douce quand l'appareil le permet.</li>
+        <li>Accessible seule depuis le bouton central, ou enchaînée après « J'ai envie ». Elle rapporte des gemmes.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STACK ============ -->
+<section id="stack">
+  <div class="sec-head">
+    <span class="eyebrow">7 · Technique</span>
+    <h2>Rester sur le web, mais bien fait, ou passer en natif ?</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>PWA solide (choisi)</th><th>App native (Expo)</th></tr></thead>
+      <tbody>
+        <tr><td><b>Coût</b></td><td class="rec">0 €, déploiement Vercel actuel</td><td>Compte Apple Developer, 99 $ par an, pour installer sur iPhone</td></tr>
+        <tr><td><b>Mise à jour</b></td><td class="rec">Instantanée</td><td>Build cloud (sans Mac possible) puis TestFlight</td></tr>
+        <tr><td><b>Notifications</b></td><td>Web Push sur iOS 16.4+, app installée uniquement, serveur nécessaire</td><td class="rec">Locales et push, fiables, sans serveur pour les rappels</td></tr>
+        <tr><td><b>Haptique, widget</b></td><td>Haptique limité, pas de widget</td><td class="rec">Complet</td></tr>
+        <tr><td><b>Animation de mascotte</b></td><td class="rec">SVG et Motion, ou Rive</td><td class="rec">Rive ou Lottie</td></tr>
+        <tr><td><b>Installation pour elle</b></td><td>Safari, Partager, « Sur l'écran d'accueil »</td><td class="rec">Lien TestFlight</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="two-col">
+    <div class="panel">
+      <h3>Pile proposée</h3>
+      <ul class="plain">
+        <li><b>Next.js 16 + Tailwind</b> conservés, structure refaite.</li>
+        <li><b>Dexie</b> (IndexedDB) pour les données hors ligne, migration de <code>stop-smoking-v1</code>.</li>
+        <li><b>Zustand</b> pour l'état, <b>Motion</b> pour les animations.</li>
+        <li><b>Serwist</b> pour un service worker correct avec précache.</li>
+        <li><b>Vitest</b> pour le moteur, <b>Playwright</b> en format téléphone pour les parcours.</li>
+        <li>Aucun serveur pour l'instant. Plus tard, le VPS de Protypa pour la synchronisation et les notifications.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Pourquoi ce choix</h3>
+      <p>Le moteur et l'interface se réécrivent de toute façon. Les faire d'abord sur le web te donne un résultat en main vite, sans compte Apple. Le moteur pur et les composants restent réutilisables : si les notifications sur iPhone déçoivent une fois le serveur branché, un passage à Expo reste possible.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section id="roadmap">
+  <div class="sec-head">
+    <span class="eyebrow">8 · Feuille de route</span>
+    <h2>Cinq phases, chacune livre une app utilisable</h2>
+  </div>
+  <div class="roadmap">
+    <div class="phase"><div><h3>Phase 1</h3><div class="size">Taille : moyenne</div></div><div><b>Fondations</b><p>Moteur de jours et de plan testé, IndexedDB, migration des données existantes, PWA réparée (icônes, viewport, service worker, sauvegarde). Corrige d'un coup tous les bugs bloquants.</p></div></div>
+    <div class="phase"><div><h3>Phase 2</h3><div class="size">Taille : grande</div></div><div><b>Interface et fonctions cœur</b><p>Direction artistique, onboarding avec la mascotte, accueil, journal avec rattrapage, jours off, heure de fin de journée, timer de la journée, écran d'envie avec cohérence cardiaque.</p></div></div>
+    <div class="phase"><div><h3>Phase 3</h3><div class="size">Taille : moyenne</div></div><div><b>Souffle et jeu</b><p>Expressions, stades, dix créatures, tenues, Nuagédex et Souffle du jour, puis gemmes, XP, boucliers, parcours à paliers, coffres, sons optionnels.</p></div></div>
+    <div class="phase"><div><h3>Phase 4</h3><div class="size">Taille : moyenne</div></div><div><b>Statistiques et bilan</b><p>Courbe réel contre plan, carte des heures, déclencheurs, économies, bilan du soir, jalons de santé.</p></div></div>
+    <div class="phase"><div><h3>Phase 5</h3><div class="size">Taille : grande</div></div><div><b>Serveur, rappels, partenaire (plus tard)</b><p>Sur le VPS de Protypa : synchronisation, notifications de Souffle (fenêtre ouverte, bilan du soir), propositions, petit mot que tu peux lui envoyer. D'ici là, PWA en local.</p></div></div>
+  </div>
+</section>
+
+<!-- ============ DECISIONS ============ -->
+<section id="decisions">
+  <div class="sec-head">
+    <span class="eyebrow">9 · Décisions</span>
+    <h2>Ce qui est tranché, ce qui reste ouvert</h2>
+  </div>
+  <div class="decisions">
+    <div class="decision"><span class="pill ok">Tranché</span><b class="q">Mascotte</b><p>Souffle, avec ses créatures et ses tenues du jour.</p></div>
+    <div class="decision"><span class="pill ok">Tranché</span><b class="q">Web, en local</b><p>PWA, données sur l'appareil, aucun compte ni serveur pour le moment.</p></div>
+    <div class="decision"><span class="pill info">Plus tard</span><b class="q">Notifications et propositions de Souffle</b><p>Elles arriveront avec le serveur, sur le VPS de Protypa. D'ici là, Souffle parle quand l'app est ouverte.</p></div>
+    <div class="decision"><span class="pill warn">Ouvert</span><b class="q">Le type d'objectif</b><p>Arrêt total à une date, ou réduction progressive sans date ?</p><p class="reco">Recommandé : un plan à paliers avec une date cible modifiable, et l'option « arrêt complet » au bout.</p></div>
+  </div>
+</section>
+
+</div>
+
+<div class="themebtn"><button id="theme" type="button" aria-label="Changer le thème">Thème</button></div>
+
+<script>
+(function () {
+  var TONES = [
+    { fill: "#B7C3D8", line: "#8F9DB5" },
+    { fill: "#D6E1F0", line: "#B3C3D9" },
+    { fill: "#FFFFFF", line: "#C9DAF0" },
+    { fill: "#FFFFFF", line: "#F6D77A" }
+  ];
+  var INK = "#1B2B4B";
+
+  var PINK = "#FF9FB5";
+  var FORMS = {
+    base:   { name: "Souffle",     num: "001", type: "Air",         rare: 0, tint: null,                   flavor: "Le petit nuage d'origine. Toujours de bonne humeur." },
+    cat:    { name: "Minouage",    num: "002", type: "Brume",       rare: 0, tint: ["#E8E5F7", "#B8B2DA"], flavor: "Ronronne quand elle tient bon. Fuit l'odeur du tabac." },
+    bunny:  { name: "Lapinuage",   num: "003", type: "Vent",        rare: 0, tint: ["#FFFFFF", "#C9DAF0"], flavor: "Bondit de joie à chaque envie résistée." },
+    bear:   { name: "Nounouage",   num: "004", type: "Câlin",       rare: 1, tint: ["#F8E6D2", "#D3B08A"], flavor: "Offre un câlin virtuel les jours difficiles." },
+    drop:   { name: "Gouttelette", num: "005", type: "Pluie",       rare: 1, tint: ["#C4E5FF", "#7DB8EA"], flavor: "Arrose ses progrès pour les voir grandir." },
+    leaf:   { name: "Pousse",      num: "006", type: "Plante",      rare: 1, tint: ["#D6F6DC", "#86D09A"], flavor: "Pousse un peu plus chaque jour sans fumée." },
+    night:  { name: "Étoilou",     num: "007", type: "Nuit",        rare: 2, tint: ["#D3CCFF", "#9A8BFF"], flavor: "Veille sur ses soirées. Expert du bilan du soir." },
+    spark:  { name: "Étincelle",   num: "008", type: "Éclair",      rare: 2, tint: ["#FFF2B0", "#E8B92E"], flavor: "Pleine d'énergie, elle évolue à chaque palier." },
+    sun:    { name: "Solaris",     num: "009", type: "Soleil",      rare: 2, tint: ["#FFEDB8", "#F2BE45"], flavor: "Apparaît quand une série de 30 jours est tenue." },
+    aurora: { name: "Aurore",      num: "010", type: "Arc-en-ciel", rare: 3, tint: ["#FFFFFF", "#F6D77A"], flavor: "Forme légendaire, offerte à l'objectif atteint." }
+  };
+  var EVO = ["Étincelle", "Éclairon", "Foudroyant"];
+
+  var HATS = {
+    none: "",
+    cap: '<path d="M68 64 Q68 30 100 30 Q132 30 132 64 Z" fill="#2EC4A6" stroke="#1B9A82" stroke-width="3" stroke-linejoin="round"/><path d="M124 58 Q154 54 164 66 Q142 72 122 66 Z" fill="#1B9A82"/><circle cx="100" cy="31" r="4" fill="#1B9A82"/><circle cx="100" cy="50" r="7" fill="#FFC53D"/>',
+    beanie: '<path d="M66 62 Q66 24 100 24 Q134 24 134 62 Z" fill="#8E7CFF" stroke="#6657D6" stroke-width="3" stroke-linejoin="round"/><rect x="64" y="54" width="72" height="13" rx="6" fill="#6657D6"/><circle cx="100" cy="18" r="9" fill="#fff" stroke="#D8E3F2" stroke-width="2"/>',
+    crown: '<path d="M72 56 L76 28 L90 44 L100 22 L110 44 L124 28 L128 56 Z" fill="#FFC53D" stroke="#D99A00" stroke-width="3" stroke-linejoin="round"/><circle cx="100" cy="47" r="4" fill="#FF8FA6"/><circle cx="82" cy="50" r="3" fill="#7DE0C5"/><circle cx="118" cy="50" r="3" fill="#7DE0C5"/>',
+    wizard: '<path d="M74 58 L102 -4 L128 58 Z" fill="#5B4BDB" stroke="#4636B8" stroke-width="3" stroke-linejoin="round"/><ellipse cx="101" cy="58" rx="42" ry="8" fill="#4636B8"/><path d="M106 22l2 5 5 1-4 3 1 5-4-3-5 2 2-5-3-4 5 0z" fill="#FFC53D"/><circle cx="92" cy="44" r="2.5" fill="#FFC53D"/>',
+    party: '<g transform="rotate(-12 100 48)"><path d="M84 50 L100 4 L116 50 Z" fill="#FF8FA6" stroke="#E05F7C" stroke-width="3" stroke-linejoin="round"/><path d="M90 36 L110 36 M86 46 L114 46" stroke="#fff" stroke-width="4"/><circle cx="100" cy="4" r="6" fill="#FFC53D"/></g>',
+    flower: (function () {
+      var s = "";
+      [[0, -8], [7.6, -2.5], [4.7, 6.5], [-4.7, 6.5], [-7.6, -2.5]].forEach(function (p) {
+        s += '<circle cx="' + (122 + p[0]) + '" cy="' + (44 + p[1]) + '" r="6" fill="#FF9FB5"/>';
+      });
+      return s + '<circle cx="122" cy="44" r="5" fill="#FFC53D"/>';
+    })(),
+    headband: '<path d="M58 84 Q100 72 142 84 L142 93 Q100 81 58 93 Z" fill="#FF8A3D"/><path d="M60 88 Q100 76 140 88" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="4 4"/>',
+    headphones: '<path d="M62 98 Q60 30 100 30 Q140 30 138 98" fill="none" stroke="#1B2B4B" stroke-width="7" stroke-linecap="round"/><rect x="50" y="92" width="16" height="30" rx="8" fill="#8E7CFF" stroke="#1B2B4B" stroke-width="3"/><rect x="134" y="92" width="16" height="30" rx="8" fill="#8E7CFF" stroke="#1B2B4B" stroke-width="3"/>'
+  };
+  var FACES = {
+    none: "",
+    round: '<circle cx="80" cy="108" r="14" fill="#fff" fill-opacity=".3" stroke="#1B2B4B" stroke-width="3"/><circle cx="120" cy="108" r="14" fill="#fff" fill-opacity=".3" stroke="#1B2B4B" stroke-width="3"/><path d="M94 106 Q100 102 106 106" stroke="#1B2B4B" stroke-width="3" fill="none"/>',
+    sunglasses: '<ellipse cx="80" cy="108" rx="15" ry="11" fill="#1B2B4B"/><ellipse cx="120" cy="108" rx="15" ry="11" fill="#1B2B4B"/><path d="M95 106 Q100 102 105 106" stroke="#1B2B4B" stroke-width="4" fill="none"/><path d="M72 102 l8 -3 M112 102 l8 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>'
+  };
+  var NECKS = {
+    none: { back: "", front: "" },
+    bowtie: { back: "", front: '<path d="M100 142 L82 133 L82 151 Z M100 142 L118 133 L118 151 Z" fill="#FF6B8A"/><circle cx="100" cy="142" r="5" fill="#E0456A"/>' },
+    scarf: { back: "", front: '<path d="M52 134 Q100 156 148 134 L150 148 Q100 170 50 148 Z" fill="#8E7CFF"/><path d="M70 143 l4 14 M92 148 l2 15 M114 148 l-2 15 M136 142 l-4 14" stroke="#6657D6" stroke-width="4" stroke-linecap="round" opacity=".7"/><path d="M128 150 L146 150 L150 166 L130 164 Z" fill="#8E7CFF" stroke="#6657D6" stroke-width="2"/>' },
+    cape: { back: '<path d="M46 112 L26 162 Q100 174 174 162 L154 112 Z" fill="#FF6B8A" stroke="#E0456A" stroke-width="3" stroke-linejoin="round"/>', front: '<circle cx="62" cy="134" r="5" fill="#FFC53D"/><circle cx="138" cy="134" r="5" fill="#FFC53D"/>' }
+  };
+
+  function eyesOpen() {
+    return [80, 120].map(function (x) {
+      return '<ellipse cx="' + x + '" cy="108" rx="8" ry="11" fill="' + INK + '"/><circle cx="' + (x - 2.5) + '" cy="103.5" r="3.2" fill="#fff"/>';
+    }).join("");
+  }
+  function eyesArc(up) {
+    var d = up ? "Q80 98 88 110" : "Q80 116 88 108";
+    var d2 = up ? "Q120 98 128 110" : "Q120 116 128 108";
+    var y = up ? 110 : 108;
+    return '<path d="M72 ' + y + ' ' + d + '" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>' +
+           '<path d="M112 ' + y + ' ' + d2 + '" fill="none" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
+  }
+  function star(x, y, s, c) {
+    return '<path d="M' + x + ' ' + (y - s) + ' L' + (x + s * .3) + ' ' + (y - s * .3) + ' L' + (x + s) + ' ' + y + ' L' + (x + s * .3) + ' ' + (y + s * .3) + ' L' + x + ' ' + (y + s) + ' L' + (x - s * .3) + ' ' + (y + s * .3) + ' L' + (x - s) + ' ' + y + ' L' + (x - s * .3) + ' ' + (y - s * .3) + ' Z" fill="' + c + '"/>';
+  }
+
+  function mascot(mood, tone, o) {
+    o = o || {};
+    var f = o.form || "base";
+    var form = FORMS[f];
+    var t = form.tint ? { fill: form.tint[0], line: form.tint[1] } : TONES[tone];
+    var lvl = o.lvl || 0;
+    var shapes = '<circle cx="66" cy="96" r="28"/><circle cx="100" cy="78" r="38"/><circle cx="136" cy="96" r="30"/><rect x="44" y="100" width="112" height="48" rx="24"/>';
+
+    var part = "";
+    if (f === "cat") part = '<path d="M68 62 L72 30 L94 46 Z"/><path d="M132 62 L128 30 L106 46 Z"/>';
+    if (f === "bunny") part = '<ellipse cx="82" cy="26" rx="10" ry="25" transform="rotate(-8 82 26)"/><ellipse cx="118" cy="26" rx="10" ry="25" transform="rotate(8 118 26)"/>';
+    if (f === "bear") part = '<circle cx="68" cy="54" r="13"/><circle cx="132" cy="54" r="13"/>';
+    if (f === "spark") part = '<path d="M148 112 L178 96 L168 116 L192 112 L158 148 L166 124 Z"/>';
+    if (f === "aurora") part = '<ellipse cx="28" cy="102" rx="16" ry="27" transform="rotate(-25 28 102)"/><ellipse cx="172" cy="102" rx="16" ry="27" transform="rotate(25 172 102)"/>';
+
+    var arms = {
+      happy:   '<ellipse cx="40" cy="126" rx="10" ry="7" transform="rotate(25 40 126)"/><ellipse cx="160" cy="126" rx="10" ry="7" transform="rotate(-25 160 126)"/>',
+      cheer:   '<ellipse cx="38" cy="96" rx="10" ry="7" transform="rotate(-60 38 96)"/><ellipse cx="162" cy="96" rx="10" ry="7" transform="rotate(60 162 96)"/>',
+      calm:    '<ellipse cx="44" cy="130" rx="10" ry="7" transform="rotate(10 44 130)"/><ellipse cx="156" cy="130" rx="10" ry="7" transform="rotate(-10 156 130)"/>',
+      comfort: '<ellipse cx="42" cy="128" rx="10" ry="7" transform="rotate(35 42 128)"/><ellipse cx="158" cy="128" rx="10" ry="7" transform="rotate(-35 158 128)"/>',
+      sleepy:  '<ellipse cx="44" cy="130" rx="10" ry="7" transform="rotate(10 44 130)"/><ellipse cx="156" cy="130" rx="10" ry="7" transform="rotate(-10 156 130)"/>'
+    }[mood];
+    var eyes = { happy: eyesOpen(), cheer: eyesArc(true), calm: eyesArc(false), comfort: eyesOpen(), sleepy: eyesArc(false) }[mood];
+    var mouth = {
+      happy:   '<path d="M90 123 Q100 134 110 123" fill="none" stroke="' + INK + '" stroke-width="4.5" stroke-linecap="round"/>',
+      cheer:   '<path d="M87 121 Q100 146 113 121 Z" fill="#7A2E4A"/><path d="M93 133 Q100 140 107 133 Q100 130 93 133Z" fill="#FF8FA6"/>',
+      calm:    '<path d="M93 125 Q100 130 107 125" fill="none" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>',
+      comfort: '<path d="M92 126 Q100 132 108 126" fill="none" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/><path d="M70 92 L88 97 M130 92 L112 97" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>',
+      sleepy:  '<ellipse cx="100" cy="127" rx="5" ry="4" fill="' + INK + '"/>'
+    }[mood];
+    var moodExtra = {
+      happy: "",
+      cheer: '<path d="M176 52l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#FFC53D"/><path d="M22 46l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#FF8A3D"/>',
+      calm: '<path d="M170 60q6-8 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M18 70q6-8 12 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+      comfort: '<path d="M176 40q8 12 0 18q-8-6 0-18z" fill="#6EC6FF"/>',
+      sleepy: '<text x="158" y="58" font-family="Fredoka, sans-serif" font-weight="700" font-size="24" fill="#5A6C8F">z</text><text x="174" y="40" font-family="Fredoka, sans-serif" font-weight="700" font-size="16" fill="#5A6C8F">z</text>'
+    }[mood];
+
+    // décor derrière le corps
+    var back = "";
+    var showRainbow = (!o.form && tone === 3) || f === "aurora";
+    if (showRainbow) back += '<circle cx="100" cy="104" r="74" fill="#FFE9A8" opacity=".5"/><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M30 92Q100 -18 170 92" stroke="#FF8FA6"/><path d="M38 92Q100 4 162 92" stroke="#FFC53D"/><path d="M46 92Q100 22 154 92" stroke="#7DE0C5"/></g>';
+    if (f === "sun") {
+      for (var a = -190; a <= 10; a += 22) {
+        var r1 = a * Math.PI / 180;
+        back += '<path d="M' + (100 + 68 * Math.cos(r1)).toFixed(1) + ' ' + (98 + 68 * Math.sin(r1)).toFixed(1) + ' L' + (100 + 86 * Math.cos(r1)).toFixed(1) + ' ' + (98 + 86 * Math.sin(r1)).toFixed(1) + '" stroke="#FFC53D" stroke-width="7" stroke-linecap="round"/>';
+      }
+    }
+    if (f === "spark" && lvl === 3) back += '<circle cx="100" cy="100" r="76" fill="#FFE27A" opacity=".45"/>';
+    back += (NECKS[o.neck || "none"] || NECKS.none).back;
+
+    // détails du visage propres à la forme
+    var inner = "";
+    if (f === "cat") inner = '<path d="M74 52 L76 40 L86 47Z" fill="' + PINK + '"/><path d="M126 52 L124 40 L114 47Z" fill="' + PINK + '"/><path d="M97 117 L103 117 L100 121Z" fill="' + PINK + '"/><path d="M60 118 L44 114 M60 124 L44 126 M140 118 L156 114 M140 124 L156 126" stroke="' + t.line + '" stroke-width="2.5" stroke-linecap="round"/>';
+    if (f === "bunny") inner = '<ellipse cx="82" cy="28" rx="4.5" ry="16" transform="rotate(-8 82 28)" fill="' + PINK + '"/><ellipse cx="118" cy="28" rx="4.5" ry="16" transform="rotate(8 118 28)" fill="' + PINK + '"/>';
+    if (f === "bear") inner = '<circle cx="68" cy="54" r="6.5" fill="#E8B79A"/><circle cx="132" cy="54" r="6.5" fill="#E8B79A"/><ellipse cx="100" cy="118" rx="6" ry="4" fill="#B98A62"/>';
+    var cheek = f === "spark" ? "#FFB347" : PINK;
+
+    // éléments posés par-dessus
+    var top = "";
+    if (f === "drop") top += '<path d="M100 22 Q118 44 100 54 Q82 44 100 22Z" fill="#4DA3FF" stroke="#2F7BD0" stroke-width="3"/><path d="M94 40 Q93 46 97 49" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    if (f === "leaf") top += '<path d="M100 42 Q100 30 102 22" stroke="#4CA86A" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M102 24 Q114 12 126 22 Q114 32 102 24Z" fill="#4CC38A"/><path d="M100 28 Q88 14 76 24 Q88 34 100 28Z" fill="#6FD9A4"/>';
+    if (f === "night") top += star(30, 56, 7, "#FFC53D") + star(172, 48, 9, "#FFC53D") + star(160, 86, 5, "#fff") + star(40, 88, 4, "#fff");
+    if (f === "spark" && lvl >= 2) top += '<path d="M101 50 L92 66 L100 66 L96 80 L109 62 L101 62 Z" fill="#FFC53D" stroke="#D99A00" stroke-width="2" stroke-linejoin="round"/>';
+    if (f === "spark" && lvl === 3) top += star(26, 60, 8, "#FFC53D") + star(176, 56, 6, "#FFC53D") + star(30, 130, 5, "#fff");
+
+    var neck = (NECKS[o.neck || "none"] || NECKS.none).front;
+    var scale = lvl === 1 ? 0.78 : lvl === 2 ? 0.9 : 1;
+    var group = '<g fill="' + t.line + '" stroke="' + t.line + '" stroke-width="9" stroke-linejoin="round">' + shapes + part + arms + '</g>' +
+      '<g fill="' + t.fill + '">' + shapes + part + arms + '</g>' + inner +
+      '<ellipse cx="64" cy="124" rx="9" ry="6" fill="' + cheek + '" opacity=".7"/><ellipse cx="136" cy="124" rx="9" ry="6" fill="' + cheek + '" opacity=".7"/>' +
+      eyes + mouth + (FACES[o.face || "none"] || "") + neck + (HATS[o.hat || "none"] || "") + top + moodExtra;
+    return '<svg class="mascot" viewBox="0 -8 200 178" role="img" aria-hidden="true">' +
+      '<ellipse cx="100" cy="158" rx="52" ry="6" fill="#1B2B4B" opacity=".14"/>' +
+      '<g transform="translate(100 154) scale(' + scale + ') translate(-100 -154)">' + back + group + '</g></svg>';
+  }
+
+  document.getElementById("hero-mascot").innerHTML = mascot("cheer", 2);
+
+  var moods = [
+    ["happy", "Content", "Journée tranquille"],
+    ["cheer", "Fête", "Envie résistée, palier franchi"],
+    ["calm", "Calme", "Pendant la respiration"],
+    ["comfort", "Réconfort", "Après un écart"],
+    ["sleepy", "Endormi", "Fin de journée, bilan"]
+  ];
+  document.getElementById("moods").innerHTML = moods.map(function (m) {
+    return '<div class="mood">' + mascot(m[0], 2) + '<span>' + m[1] + '</span><small>' + m[2] + '</small></div>';
+  }).join("");
+
+  var stages = [["Nuage fatigué", "Début du parcours"], ["Nuage clair", "Premier palier"], ["Nuage blanc", "Mi-parcours"], ["Nuage arc-en-ciel", "Objectif atteint"]];
+  document.getElementById("stages").innerHTML = stages.map(function (s, i) {
+    return '<div class="mood">' + mascot(i === 3 ? "cheer" : "happy", i) + '<span>' + s[0] + '</span><small>' + s[1] + '</small></div>';
+  }).join("");
+
+  document.querySelectorAll(".mascot-slot").forEach(function (el) {
+    el.innerHTML = mascot(el.getAttribute("data-mascot"), Number(el.getAttribute("data-tone")));
+    el.style.display = "flex"; el.style.justifyContent = "center";
+    if (!el.style.width) el.style.width = "150px";
+    el.firstChild.style.width = "100%";
+  });
+
+  // budget : 12 bulles, 7 fumées, la prochaine en contour
+  var dots = "";
+  for (var i = 0; i < 12; i++) dots += '<i class="' + (i < 7 ? "f" : i === 7 ? "n" : "") + '"></i>';
+  document.getElementById("dots").innerHTML = dots;
+
+  // frise 08:00 → 02:00 (18 h)
+  function pos(h, m) { var t = h + m / 60; if (t < 8) t += 24; return ((t - 8) / 18) * 100; }
+  var smokes = [[8,40],[10,5],[11,30],[13,0],[14,20],[16,10],[17,30]];
+  var tl = '<div class="win" style="left:' + pos(18,25) + '%;width:' + (pos(20,0) - pos(18,25)) + '%"></div>';
+  smokes.forEach(function (s) { tl += '<div class="sm" style="left:' + pos(s[0], s[1]) + '%"></div>'; });
+  tl += '<div class="now" style="left:' + pos(18,5) + '%"></div>';
+  document.getElementById("tl").innerHTML = tl;
+
+  // calendrier d'octobre 2026 : le 1er est un jeudi, semaine commençant lundi
+  var cal = "";
+  ["L","M","M","J","V","S","D"].forEach(function (d) { cal += "<b>" + d + "</b>"; });
+  for (var k = 0; k < 3; k++) cal += '<i class="z"></i>';
+  var status = {1:"u",2:"u",3:"u",4:"a",5:"u",6:"o",7:"o",8:"u",9:"u",10:"a",11:"a",12:"u",13:"u",14:"u",15:"u",16:"u",17:"a",18:"u",19:"t"};
+  for (var d = 1; d <= 31; d++) cal += '<i class="' + (status[d] || "z") + '">' + (status[d] ? d : "") + "</i>";
+  document.getElementById("cal").innerHTML = cal;
+
+  // parcours
+  var nodes = [
+    ["chest", "★"], ["lock", "10"], ["lock", "11"], ["cur", "12"], ["done", "14"], ["done", "16"], ["done", "18"]
+  ];
+  document.getElementById("path").innerHTML = nodes.map(function (n) {
+    var guy = n[0] === "cur" ? '<span class="guy">' + mascot("happy", 1) + "</span>" : "";
+    var label = n[0] === "done" ? "✓" : n[1];
+    var cls = n[0] === "chest" ? "node lock chest" : "node " + n[0];
+    return '<div class="' + cls + '">' + label + guy + "</div>";
+  }).join("");
+
+  // ===== garde-robe =====
+  var RAR = ["Commun", "Rare", "Épique", "Légendaire"];
+  var RC = ["#2EC4A6", "#4DA3FF", "#8E7CFF", "#FFC53D"];
+  var LISTS = {
+    hat:  [["none", "Aucune", 0], ["cap", "Casquette", 0], ["beanie", "Bonnet", 0], ["party", "Chapeau de fête", 0], ["flower", "Fleur", 1], ["headband", "Bandeau sport", 1], ["headphones", "Casque audio", 1], ["wizard", "Chapeau de magicien", 2], ["crown", "Couronne", 3]],
+    face: [["none", "Aucun", 0], ["round", "Lunettes rondes", 0], ["sunglasses", "Lunettes de soleil", 1]],
+    neck: [["none", "Aucun", 0], ["bowtie", "Nœud papillon", 0], ["scarf", "Écharpe", 1], ["cape", "Cape de héros", 2]]
+  };
+  var MOODS_LIST = [["happy", "Content"], ["cheer", "Fête"], ["calm", "Calme"], ["comfort", "Réconfort"], ["sleepy", "Endormi"]];
+  var formKeys = Object.keys(FORMS);
+  var st = { form: "base", hat: "cap", face: "none", neck: "none", mood: "happy" };
+
+  function rar(i) { return '<span class="rar" style="--c:' + RC[i] + '">' + RAR[i] + "</span>"; }
+  function labelOf(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ""; }
+
+  function seeded(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return function () {
+      h += 0x6D2B79F5;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function dateKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function lookFor(d) {
+    var r = seeded("souffle:" + dateKey(d));
+    function pick(a) { return a[Math.floor(r() * a.length)]; }
+    return {
+      form: pick(formKeys),
+      hat: pick(LISTS.hat)[0],
+      face: r() < 0.5 ? "none" : pick(LISTS.face)[0],
+      neck: r() < 0.5 ? "none" : pick(LISTS.neck)[0],
+      mood: "happy"
+    };
+  }
+  function lookText(l) {
+    var bits = [labelOf(LISTS.hat, l.hat), labelOf(LISTS.face, l.face), labelOf(LISTS.neck, l.neck)].filter(function (x) { return x && x !== "Aucune" && x !== "Aucun"; });
+    return FORMS[l.form].name + (bits.length ? " · " + bits.join(", ").toLowerCase() : "");
+  }
+
+  var ctl = document.getElementById("wd-controls");
+  function chip(k, v, label, extra, on) {
+    return '<button type="button" class="chip-btn" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + on + '">' + (extra || "") + label + "</button>";
+  }
+  function renderWardrobe(tag) {
+    var F = FORMS[st.form];
+    document.getElementById("wd-svg").innerHTML = mascot(st.mood, 2, st);
+    document.getElementById("wd-name").textContent = F.name;
+    document.getElementById("wd-meta").innerHTML =
+      '<span class="tp">' + F.type + "</span>" + rar(F.rare) + (tag ? '<span class="tp">' + tag + "</span>" : "");
+    document.getElementById("wd-flavor").textContent = F.flavor;
+
+    var h = '<div class="grp"><h4>Forme</h4><div class="chips">' + formKeys.map(function (k) {
+      return chip("form", k, FORMS[k].name, mascot("happy", 2, { form: k }), st.form === k);
+    }).join("") + "</div></div>";
+    [["hat", "Tête"], ["face", "Visage"], ["neck", "Cou et dos"]].forEach(function (g) {
+      h += '<div class="grp"><h4>' + g[1] + '</h4><div class="chips">' + LISTS[g[0]].map(function (it) {
+        return chip(g[0], it[0], it[1] + (it[2] ? ' <span class="rdot" style="--c:' + RC[it[2]] + '"></span>' : ""), "", st[g[0]] === it[0]);
+      }).join("") + "</div></div>";
+    });
+    h += '<div class="grp"><h4>Humeur</h4><div class="chips">' + MOODS_LIST.map(function (m) { return chip("mood", m[0], m[1], "", st.mood === m[0]); }).join("") + "</div></div>";
+    ctl.innerHTML = h;
+  }
+  ctl.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-k]");
+    if (!b) return;
+    st[b.getAttribute("data-k")] = b.getAttribute("data-v");
+    renderWardrobe();
+    var again = ctl.querySelector('button[aria-pressed="true"][data-k="' + b.getAttribute("data-k") + '"]');
+    if (again) again.focus();
+  });
+  document.getElementById("wd-today").addEventListener("click", function () {
+    var l = lookFor(new Date()); for (var k in l) st[k] = l[k]; renderWardrobe("Souffle du jour");
+  });
+  document.getElementById("wd-random").addEventListener("click", function () {
+    function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+    st.form = pick(formKeys); st.hat = pick(LISTS.hat)[0]; st.face = pick(LISTS.face)[0]; st.neck = pick(LISTS.neck)[0];
+    renderWardrobe("Tirage au sort");
+  });
+  st = lookFor(new Date());
+  renderWardrobe("Souffle du jour");
+
+  // les 7 prochains jours
+  var DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  var wk = "";
+  for (var i = 0; i < 7; i++) {
+    var d = new Date(); d.setDate(d.getDate() + i);
+    var L = lookFor(d);
+    wk += '<div class="wcard' + (i === 0 ? " today" : "") + '"><b>' + (i === 0 ? "Aujourd'hui" : DAYS[d.getDay()] + " " + d.getDate()) + "</b>" + mascot("happy", 2, L) + "<span>" + lookText(L) + "</span></div>";
+  }
+  document.getElementById("week").innerHTML = wk;
+
+  // Nuagédex : 10 formes, 2 cachées
+  var dex = formKeys.map(function (k) {
+    var F = FORMS[k];
+    return '<div class="dcard"><span class="mono dnum">#' + F.num + '</span><div class="dart">' + mascot("happy", 2, { form: k }) + '</div><b class="dname">' + F.name + '</b><div class="dmeta"><span class="tp">' + F.type + "</span>" + rar(F.rare) + "</div></div>";
+  }).join("");
+  ["011", "012"].forEach(function (n) {
+    dex += '<div class="dcard locked"><span class="mono dnum">#' + n + '</span><div class="dart">' + mascot("sleepy", 2, { form: "cat" }) + '</div><b class="dname">???</b><div class="dmeta"><span class="tp">À découvrir</span></div></div>';
+  });
+  document.getElementById("dex").innerHTML = dex;
+
+  // évolution
+  document.getElementById("evo").innerHTML = [1, 2, 3].map(function (n, i) {
+    return (i ? '<span class="arrow" aria-hidden="true">→</span>' : "") +
+      '<div class="dcard"><span class="mono dnum">Niveau ' + n + '</span><div class="dart">' + mascot(n === 3 ? "cheer" : "happy", 2, { form: "spark", lvl: n }) + '</div><b class="dname">' + EVO[i] + "</b></div>";
+  }).join("");
+
+  // cohérence cardiaque : 5 s d'inspiration, 5 s d'expiration
+  var cc = document.getElementById("cc-label");
+  var tick = 0;
+  function ccTick() {
+    var p = tick % 10;
+    cc.textContent = p < 5 ? "Inspire… " + (5 - p) : "Expire… " + (10 - p);
+    tick++;
+  }
+  ccTick();
+  setInterval(ccTick, 1000);
+
+  // thème
+  var root = document.documentElement;
+  var btn = document.getElementById("theme");
+  btn.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") === "dark" ||
+      (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+  });
+})();
+</script>

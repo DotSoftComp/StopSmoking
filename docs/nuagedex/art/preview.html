@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuagédex · galerie des dessins</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1B2B4B; --ink-soft: #5A6C8F;
+    --mint: #2EC4A6; --mint-d: #1B9A82;
+    --sun: #FFC53D; --sun-d: #D99A00;
+    --lav: #8E7CFF; --lav-d: #6657D6;
+    --rose: #FF8FA6; --warn: #E0456A;
+    --card: #ffffff; --line: #D8E6F4;
+    --sky1: #DDF1FF; --sky2: #F6FBFF;
+    --f-head: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+    --f-body: "Nunito", system-ui, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.4;
+    background: linear-gradient(180deg, var(--sky1) 0, var(--sky2) 520px, #fff 100%) no-repeat, var(--sky2);
+    min-height: 100vh;
+  }
+  h1, h2, h3, h4 { font-family: var(--f-head); margin: 0; font-weight: 600; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 64px; }
+
+  header.top { padding: 28px 0 12px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; }
+  header.top .logo { width: 84px; flex: none; }
+  header.top h1 { font-size: clamp(26px, 5vw, 38px); line-height: 1.1; }
+  header.top p { margin: 4px 0 0; color: var(--ink-soft); }
+  .sticky {
+    position: sticky; top: 0; z-index: 20; margin: 0 -16px; padding: 10px 16px;
+    background: rgba(246, 251, 255, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  }
+  .sticky .lbl { font-family: var(--f-head); font-weight: 600; color: var(--ink-soft); }
+  .nav { margin-left: auto; display: flex; gap: 14px; font-weight: 700; font-size: 14px; }
+  .nav a { color: var(--lav-d); text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font: 700 14px var(--f-body); color: var(--ink); background: #fff; border: 2px solid var(--line);
+    border-radius: 999px; padding: 5px 13px; cursor: pointer; transition: transform .12s, background .12s;
+  }
+  .chip:hover { transform: translateY(-1px); border-color: var(--mint); }
+  .chip[aria-pressed="true"] { background: var(--mint); border-color: var(--mint-d); color: #fff; }
+  .chip:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--lav); outline-offset: 2px; }
+
+  .status {
+    margin: 16px 0 0; padding: 10px 14px; border-radius: 14px; background: #fff; border: 2px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; font-weight: 700;
+  }
+  .status .ok { color: var(--mint-d); }
+  .status .ko { color: var(--warn); }
+  .alert { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: #FFF1F4; border: 2px solid var(--rose); color: #8A2540; font-weight: 700; }
+  .alert code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .hidden { display: none !important; }
+
+  section { margin-top: 36px; }
+  section > h2 { font-size: 26px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  section > h2 small { font: 700 14px var(--f-body); color: var(--ink-soft); }
+  .fam { margin-top: 22px; }
+  .fam h3 { font-size: 19px; color: var(--lav-d); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .fam h3::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 2px; }
+
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .card {
+    position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 18px; padding: 8px 8px 10px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .card .art { width: 100%; max-width: 170px; aspect-ratio: 200 / 178; }
+  .card .art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .card .num { font: 700 12px var(--f-head); color: var(--ink-soft); letter-spacing: .06em; }
+  .card .name { font: 600 17px var(--f-head); line-height: 1.15; }
+  .card .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; }
+  .tag { font: 800 11px var(--f-body); border-radius: 999px; padding: 2px 8px; color: #fff; background: var(--c, var(--mint)); white-space: nowrap; }
+  .tag.type { background: #fff; color: var(--ink); border: 2px solid var(--c, var(--line)); padding: 0 7px; }
+  .tag.stage { background: #EEF3FA; color: var(--ink-soft); }
+  .card.missing { border: 2px dashed var(--warn); background: repeating-linear-gradient(135deg, #FFF6F8, #FFF6F8 10px, #FFEAF0 10px, #FFEAF0 20px); }
+  .card.missing .art { opacity: .28; filter: grayscale(1); }
+  .badge-missing {
+    position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) rotate(-6deg);
+    background: var(--warn); color: #fff; font: 700 13px var(--f-head); padding: 5px 11px; border-radius: 10px;
+    box-shadow: 0 3px 0 #A52B4C; white-space: nowrap; letter-spacing: .02em;
+  }
+
+  .slot { margin-top: 18px; }
+  .slot h3 { font-size: 19px; color: var(--mint-d); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .slot h3::after { content: ""; flex: 1; height: 2px; background: var(--line); border-radius: 2px; }
+
+  .dresser { display: grid; gap: 20px; grid-template-columns: minmax(240px, 380px) 1fr; align-items: start; }
+  @media (max-width: 720px) { .dresser { grid-template-columns: 1fr; } }
+  .dstage {
+    background: linear-gradient(180deg, #CDEBFF, #F2FAFF 70%); border: 2px solid var(--line); border-radius: 24px; padding: 16px;
+    position: sticky; top: 64px; text-align: center;
+  }
+  @media (max-width: 720px) { .dstage { position: static; } }
+  .dstage svg { width: 100%; max-width: 340px; display: block; margin: 0 auto; overflow: visible; }
+  .dstage .name { font: 600 22px var(--f-head); margin-top: 4px; }
+  .dstage .sub { color: var(--ink-soft); font-weight: 700; font-size: 13px; }
+  .dstage .warnline { color: var(--warn); font-weight: 800; font-size: 13px; margin-top: 4px; min-height: 1.2em; }
+  .controls { display: grid; gap: 14px; background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 16px; }
+  .controls label { display: grid; gap: 4px; font: 600 15px var(--f-head); color: var(--ink-soft); }
+  .controls .row { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  select {
+    font: 700 15px var(--f-body); color: var(--ink); padding: 9px 10px; border-radius: 12px; border: 2px solid var(--line); background: #fff; width: 100%;
+  }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { font: 700 14px var(--f-head); border: 0; border-radius: 12px; padding: 9px 16px; cursor: pointer; color: #fff; background: var(--lav); box-shadow: 0 3px 0 var(--lav-d); }
+  .btn.alt { background: var(--sun); color: var(--ink); box-shadow: 0 3px 0 var(--sun-d); }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+
+  footer { margin-top: 48px; color: var(--ink-soft); font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo" id="logo" aria-hidden="true"></div>
+    <div>
+      <h1>Nuagédex : galerie des dessins</h1>
+      <p>Toutes les créatures et tenues du catalogue, rendues par <code>NuageArt.render</code>. Un dessin absent est signalé en rouge.</p>
+    </div>
+  </header>
+
+  <div class="sticky">
+    <span class="lbl">Humeur</span>
+    <div class="chips" id="moods" role="group" aria-label="Humeur"></div>
+    <nav class="nav" aria-label="Sections"><a href="#creatures">Créatures</a><a href="#tenues">Tenues</a><a href="#habilleur">Habilleur</a></nav>
+  </div>
+
+  <div id="alert" class="alert hidden"></div>
+  <div class="status" id="status"></div>
+
+  <section id="creatures">
+    <h2>Créatures <small id="creatures-count"></small></h2>
+    <div id="creatures-body"></div>
+  </section>
+
+  <section id="tenues">
+    <h2>Tenues <small id="outfits-count"></small></h2>
+    <div id="outfits-body"></div>
+  </section>
+
+  <section id="habilleur">
+    <h2>Habilleur <small>une forme, quatre emplacements</small></h2>
+    <div class="dresser">
+      <div class="dstage">
+        <div id="dr-svg"></div>
+        <div class="name" id="dr-name"></div>
+        <div class="sub" id="dr-sub"></div>
+        <div class="warnline" id="dr-warn"></div>
+      </div>
+      <div class="controls">
+        <label>Forme <select id="dr-form"></select></label>
+        <div class="row">
+          <label>Chapeau <select id="dr-hat"></select></label>
+          <label>Visage <select id="dr-face"></select></label>
+          <label>Cou et dos <select id="dr-neck"></select></label>
+          <label>Objet tenu <select id="dr-held"></select></label>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn" id="dr-rand">Au hasard</button>
+          <button type="button" class="btn alt" id="dr-reset">Tout retirer</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<!-- Scripts : chemins relatifs, un fichier manquant ne casse pas la page. -->
+<script>window.__missingScripts = [];</script>
+<script src="catalog-data.js" onerror="__missingScripts.push('catalog-data.js')"></script>
+<script src="renderer.js" onerror="__missingScripts.push('renderer.js')"></script>
+<script src="forms-legacy.js" onerror="__missingScripts.push('forms-legacy.js')"></script>
+<script src="forms-a.js" onerror="__missingScripts.push('forms-a.js')"></script>
+<script src="forms-b.js" onerror="__missingScripts.push('forms-b.js')"></script>
+<script src="outfits-legacy.js" onerror="__missingScripts.push('outfits-legacy.js')"></script>
+<script src="outfits-extra.js" onerror="__missingScripts.push('outfits-extra.js')"></script>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  var Art = window.NuageArt;
+  var CAT = window.NUAGE_CATALOG;
+  var MOODS = [["happy", "Content"], ["cheer", "Fête"], ["calm", "Calme"], ["comfort", "Réconfort"], ["sleepy", "Endormi"]];
+  var SLOTS = [["hat", "Chapeaux"], ["face", "Visage"], ["neck", "Cou et dos"], ["held", "Objets tenus"]];
+  var SLOT_ONE = { hat: "Aucun chapeau", face: "Aucun visage", neck: "Aucun cou", held: "Aucun objet" };
+  var FAMILY = {
+    cumulus: "Cumulus", brume: "Brume", vent: "Vent", calin: "Câlin", pluie: "Pluie", plante: "Plante", nuit: "Nuit",
+    eclair: "Éclair", aube: "Aube", givre: "Givre", mer: "Mer", couchant: "Couchant", bulle: "Bulle", plume: "Plume",
+    moutonnet: "Moutonnet", rainette: "Rainette", tortinette: "Tortinette", papillune: "Papillune",
+    automnette: "Automnette", cotillon: "Cotillon", primevere: "Primevère", sorbet: "Sorbet"
+  };
+
+  if (!Art || !CAT) {
+    var al = $("alert");
+    al.className = "alert";
+    al.innerHTML = "Impossible de démarrer : " + (!Art ? "<code>renderer.js</code> introuvable. " : "") + (!CAT ? "<code>catalog-data.js</code> introuvable (lance <code>node build-catalog-data.mjs</code>)." : "");
+    return;
+  }
+
+  var typeColor = {}; (CAT.types || []).forEach(function (t) { typeColor[t.label] = t.color; });
+  var rarity = {}; (CAT.rarities || []).forEach(function (r) { rarity[r.id] = r; });
+  var mood = "happy";
+  var dr = { form: "base", hat: "", face: "", neck: "", held: "" };
+
+  function hasForm(id) { return Art.formIds().indexOf(id) >= 0; }
+  function hasOutfit(id) { return Art.outfitIds().indexOf(id) >= 0; }
+  function rarTag(id) { var r = rarity[id] || { label: id, color: "#999" }; return '<span class="tag" style="--c:' + esc(r.color) + '">' + esc(r.label) + "</span>"; }
+
+  function creatureCard(c) {
+    var ok = hasForm(c.id);
+    var svg = Art.render(mood, { form: ok ? c.id : "base" });
+    return '<div class="card' + (ok ? "" : " missing") + '" id="c-' + esc(c.id) + '">' +
+      (ok ? "" : '<div class="badge-missing">Dessin manquant</div>') +
+      '<div class="art">' + svg + "</div>" +
+      '<div class="num">N° ' + esc(c.num) + "</div>" +
+      '<div class="name">' + esc(c.name) + "</div>" +
+      '<div class="meta"><span class="tag type" style="--c:' + esc(typeColor[c.type] || "#D8E6F4") + '">' + esc(c.type) + "</span>" + rarTag(c.rarity) +
+      '<span class="tag stage">Niv. ' + esc(c.stage) + "</span></div>" +
+      '<div class="num" style="font-weight:600">' + esc(c.id) + "</div></div>";
+  }
+
+  function outfitCard(o) {
+    var ok = hasOutfit(o.id);
+    var opts = { form: "base" }; opts[o.slot] = o.id;
+    return '<div class="card' + (ok ? "" : " missing") + '" id="o-' + esc(o.id) + '">' +
+      (ok ? "" : '<div class="badge-missing">Dessin manquant</div>') +
+      '<div class="art">' + Art.render(mood, opts) + "</div>" +
+      '<div class="name">' + esc(o.name) + "</div>" +
+      '<div class="meta">' + rarTag(o.rarity) + "</div>" +
+      '<div class="num" style="font-weight:600">' + esc(o.id) + "</div></div>";
+  }
+
+  function drawGallery() {
+    // créatures groupées par famille, dans l'ordre d'apparition, par niveau croissant
+    var order = [], byFam = {};
+    CAT.creatures.forEach(function (c) { if (!byFam[c.family]) { byFam[c.family] = []; order.push(c.family); } byFam[c.family].push(c); });
+    var html = "";
+    order.forEach(function (f) {
+      var list = byFam[f].slice().sort(function (a, b) { return a.stage - b.stage || a.num.localeCompare(b.num); });
+      html += '<div class="fam"><h3>' + esc(FAMILY[f] || f) + '</h3><div class="grid">' + list.map(creatureCard).join("") + "</div></div>";
+    });
+    $("creatures-body").innerHTML = html;
+
+    html = "";
+    SLOTS.forEach(function (s) {
+      var list = CAT.outfits.filter(function (o) { return o.slot === s[0]; });
+      html += '<div class="slot"><h3>' + s[1] + '</h3><div class="grid">' + list.map(outfitCard).join("") + "</div></div>";
+    });
+    $("outfits-body").innerHTML = html;
+  }
+
+  function drawStatus() {
+    var cf = CAT.creatures.filter(function (c) { return hasForm(c.id); }).length;
+    var of = CAT.outfits.filter(function (o) { return hasOutfit(o.id); }).length;
+    $("creatures-count").textContent = cf + " / " + CAT.creatures.length + " dessinées";
+    $("outfits-count").textContent = of + " / " + CAT.outfits.length + " dessinées";
+    var catF = CAT.creatures.map(function (c) { return c.id; }), catO = CAT.outfits.map(function (o) { return o.id; });
+    var orphF = Art.formIds().filter(function (i) { return catF.indexOf(i) < 0; });
+    var orphO = Art.outfitIds().filter(function (i) { return catO.indexOf(i) < 0; });
+    var parts = [
+      '<span class="' + (cf === CAT.creatures.length ? "ok" : "ko") + '">Créatures : ' + cf + "/" + CAT.creatures.length + "</span>",
+      '<span class="' + (of === CAT.outfits.length ? "ok" : "ko") + '">Tenues : ' + of + "/" + CAT.outfits.length + "</span>"
+    ];
+    if (orphF.length) parts.push('<span class="ko">Formes hors catalogue : ' + esc(orphF.join(", ")) + "</span>");
+    if (orphO.length) parts.push('<span class="ko">Tenues hors catalogue : ' + esc(orphO.join(", ")) + "</span>");
+    $("status").innerHTML = parts.join("");
+    var ms = window.__missingScripts || [];
+    $("foot").textContent = ms.length ? "Scripts non trouvés (normal tant qu'ils ne sont pas écrits) : " + ms.join(", ") : "Tous les scripts ont été trouvés.";
+  }
+
+  // ----- habilleur -----
+  function opt(v, label, selected, disabled) { return '<option value="' + esc(v) + '"' + (selected ? " selected" : "") + (disabled ? " disabled" : "") + ">" + esc(label) + "</option>"; }
+  function drawDresserControls() {
+    var h = "";
+    CAT.creatures.forEach(function (c) { var ok = hasForm(c.id); h += opt(c.id, c.num + " " + c.name + (ok ? "" : " (dessin manquant)"), dr.form === c.id, false); });
+    $("dr-form").innerHTML = h;
+    SLOTS.forEach(function (s) {
+      var k = s[0], html = opt("", SLOT_ONE[k], !dr[k], false);
+      CAT.outfits.filter(function (o) { return o.slot === k; }).forEach(function (o) {
+        var ok = hasOutfit(o.id);
+        html += opt(o.id, o.name + (ok ? "" : " (dessin manquant)"), dr[k] === o.id, !ok);
+      });
+      $("dr-" + k).innerHTML = html;
+    });
+  }
+  function drawDresser() {
+    var c = CAT.creatures.filter(function (x) { return x.id === dr.form; })[0];
+    var opts = { form: dr.form };
+    ["hat", "face", "neck", "held"].forEach(function (k) { if (dr[k]) opts[k] = dr[k]; });
+    $("dr-svg").innerHTML = Art.render(mood, opts);
+    $("dr-name").textContent = c ? c.name : dr.form;
+    $("dr-sub").textContent = c ? "N° " + c.num + " · " + c.type + " · " + (rarity[c.rarity] || { label: c.rarity }).label : "";
+    $("dr-warn").textContent = hasForm(dr.form) ? "" : "Dessin manquant : Souffle de base affiché à la place.";
+  }
+  function bindDresser() {
+    $("dr-form").addEventListener("change", function () { dr.form = this.value; drawDresser(); });
+    SLOTS.forEach(function (s) { $("dr-" + s[0]).addEventListener("change", function () { dr[s[0]] = this.value; drawDresser(); }); });
+    $("dr-reset").addEventListener("click", function () { dr.hat = dr.face = dr.neck = dr.held = ""; drawDresserControls(); drawDresser(); });
+    $("dr-rand").addEventListener("click", function () {
+      function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+      var forms = CAT.creatures.filter(function (c) { return hasForm(c.id); });
+      if (forms.length) dr.form = pick(forms).id;
+      SLOTS.forEach(function (s) {
+        var list = CAT.outfits.filter(function (o) { return o.slot === s[0] && hasOutfit(o.id); });
+        dr[s[0]] = list.length && Math.random() < (s[0] === "hat" ? 0.85 : 0.5) ? pick(list).id : "";
+      });
+      drawDresserControls(); drawDresser();
+    });
+  }
+
+  // ----- humeur -----
+  function drawMoods() {
+    $("moods").innerHTML = MOODS.map(function (m) {
+      return '<button type="button" class="chip" data-m="' + m[0] + '" aria-pressed="' + (m[0] === mood) + '">' + m[1] + "</button>";
+    }).join("");
+  }
+  $("moods").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-m]");
+    if (!b) return;
+    mood = b.getAttribute("data-m");
+    drawMoods(); drawGallery(); drawDresser();
+    $("logo").innerHTML = Art.render(mood, { form: "base" });
+  });
+
+  drawMoods();
+  drawStatus();
+  drawGallery();
+  drawDresserControls();
+  bindDresser();
+  drawDresser();
+  $("logo").innerHTML = Art.render(mood, { form: "base" });
+})();
+</script>
+</body>
+</html>

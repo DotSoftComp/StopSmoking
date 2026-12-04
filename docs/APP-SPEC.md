@@ -1,0 +1,53 @@
+# Nuageou : spécification de construction
+
+Application PWA (Next.js 16 App Router, React 19, Tailwind 3, TypeScript strict) d'aide à l'arrêt du tabac, **en français**, **100 % locale** (aucun serveur, aucun compte), gratuite, destinée à être installée sur iPhone (Safari, « Sur l'écran d'accueil »). Nom affiché : **Nuageou**. Mascotte : **Souffle**, un petit nuage.
+
+Références de conception (à lire selon ton rôle, elles font foi dans cet ordre) :
+1. Ce fichier.
+2. `docs/nuagedex/SYSTEM.md` et `UNLOCK-DSL.md` : règles du Nuagédex (œufs, chaleur, conditions de déblocage, Souffle du jour, quêtes, cas limites, modèle de données). **Ils l'emportent sur la planche de refonte** (`docs/nuagedex/prototype/refonte-souffle.html`, maquettes et DA) quand elles diffèrent : plus de gemmes, d'XP ni de boucliers.
+3. `src/data/catalog.json` (source de vérité en vigueur depuis la version 1.2.0 : 70 créatures, 55 tenues, 16 types, 4 raretés ; `docs/nuagedex/catalog.json` n'en est plus que l'ancienne source historique, 48 créatures et 47 tenues) et `docs/nuagedex/art/` (dessins SVG, moteur `renderer.js`, `CONTRACT.md`).
+4. La planche de refonte pour la direction artistique et les maquettes des écrans.
+
+## Décisions produit (tranchées)
+- Objectif au choix à l'inscription : **réduction** (budget quotidien qui baisse par paliers) ou **arrêt total à une date**. Un plan de réduction a toujours **8 paliers** (le catalogue référence `plan_step_reached` jusqu'à 8) ; leur durée = durée du plan choisi (8, 10 ou 12 semaines) ÷ 8, en **jours suivis**.
+- Objectif final atteint : réduction = dernier palier atteint + 7 jours cumulés à l'objectif ; arrêt total = 30 jours cumulés sans cigarette ; dans les deux cas au moins 40 jours suivis (voir SYSTEM.md).
+- L'œuf : au départ, **choix parmi 3 offres** (voir SYSTEM.md). Ressource unique : la chaleur de l'œuf. **Pas de gemmes, d'XP ni de boucliers.**
+- **Jamais de blocage** : le bouton « J'ai fumé » est toujours actif. Aucun rouge dans l'interface (le dépassement est lavande). Zéro culpabilité, ton chaleureux, tutoiement. Pas d'allégation médicale. Aide : Tabac Info Service **39 89** (page « Besoin d'aide ? »).
+- **Jour logique** : le jour finit à l'heure choisie (« Ma journée se termine vers », défaut 02:00), pas à minuit. Réveil par défaut 08:00. Toute date métier est calculée en heure locale avec une clé de jour `YYYY-MM-DD` dérivée de `ts - cutoff` (jamais `toISOString`).
+- **Jours off** : statut explicite par jour (suivi, off, clos). Un jour off sort des stats, du plan et des séries sans rien casser.
+- **Rattrapage** : n'importe quel jour des 30 derniers ; ajout d'une cigarette à une heure précise ; ajout de « N cigarettes entre HH:MM et HH:MM » réparties dans la plage ; bilan du soir qui clôt la journée.
+- **Portions** : chaque cigarette a une portion (¼, ½, ¾ ou entière, entière par défaut). Le nombre de cigarettes d'un jour est la **somme des portions** (0,5 + 1 + 1 = 2,5) partout : budget, bulles, stats, cigarettes évitées, argent, séries, quêtes et déblocages. La carte qui suit « J'ai fumé » propose « Seulement une moitié ? » sans jamais ralentir le geste.
+- **Pourquoi je fume** : à chaque cigarette (ou envie), tout est facultatif : déclencheur, émotion, lieu, avec qui, intensité de l'envie (1 à 5), « automatique / réflexe », note courte. Les stats en tirent des constats chiffrés et prudents (« souvent », « il semble que »), seulement avec au moins 5 occurrences et un écart net, des graphiques lisibles et des idées d'alternatives sans morale ni allégation médicale.
+- **Timer de la journée** : le budget est réparti entre le réveil et la fin de journée (intervalle = durée éveillée ÷ budget). Une fenêtre s'ouvre à la dernière cigarette + intervalle. Deux modes : *régulier* et *libre* (juste le budget restant). Repère visuel, jamais une interdiction.
+- **Cohérence cardiaque** : cycle à phases **inspire → retiens → expire → (retiens)**. Rythmes : 5-2-5 (défaut), 5-5 (classique, 6 respirations par minute), 4-6, 4-4-4-4 (carrée) ou personnalisé (quatre temps de 0 à 8 s). Le rythme choisi est mémorisé (profil, sauvegarde) et sert dans « J'ai envie » comme dans la séance seule. Durée 3, 5 ou 10 min, cercle qui gonfle, reste plein et pulse doucement pendant la retenue, se dégonfle ; retour haptique à chaque changement de phase ; comptée comme séance. Accessible depuis « J'ai envie » (envie : compte à rebours de ~5 min, raison personnelle affichée, « J'ai tenu » / « J'ai fumé quand même » sans reproche) et seule.
+- **Souffle** parle à l'ouverture de l'app (bulle) : pas de notifications (pas de serveur pour l'instant). **Souffle du jour** : forme et tenue tirées de la date parmi ce qui est débloqué (SYSTEM.md).
+- **Module « Sorties »** (accompagnement de l'agoraphobie, première demande de la première utilisatrice) : carnet d'accompagnement, **pas un soin** (aucun diagnostic, aucune promesse, aucun score clinique ; texte « Ce carnet t'accompagne, il ne remplace pas un suivi… » à la première ouverture et dans l'aide ; 15 / 112, 3114 et 39 89 en liens `tel:`). **Jamais de pression** : « Pas aujourd'hui » est toujours légitime, sans pénalité ni série perdue ; une sortie tentée compte autant qu'une sortie faite (chaleur d'œuf, quêtes, conditions `outings_attempted_total` / `outings_done_total`) ; avancée graduelle et réversible (répéter, redescendre, sauter). Échelle de situations (bibliothèque de 36 modèles, difficulté 0-10 ajustable), suggestion du jour (tout doux, un cran au-dessus, à la maison), sortie en cours avec SOS (respiration avec retenue, ancrage 5-4-3-2-1), épisodes d'anxiété, carnet libre, statistiques prudentes et liens avec le tabac sans conclusion causale. Règles : `docs/app/ENGINE.md` §9. Aucune nouvelle créature.
+- **Données** : IndexedDB via Dexie, tout reste sur l'appareil. **Export/import JSON** de sauvegarde obligatoire. Migration depuis l'ancienne clé localStorage `stop-smoking-v1` (cigarettes `smokes[]`, `settings`). Sur iPhone, le stockage de Safari et celui de l'app installée sont séparés : l'onboarding commence par un guide d'installation et, si l'app n'est pas installée, avertit de ne rien saisir avant installation ou d'utiliser l'import.
+
+## Parcours et écrans (routes App Router)
+Barre d'onglets : Aujourd'hui `/`, Parcours `/path`, bouton central « J'ai envie » `/craving`, Stats `/stats`, Moi `/me`. Autres routes : `/onboarding` (première ouverture, profil absent), `/journal` (calendrier, détail d'un jour, rattrapage, jour off ; ouvert depuis l'accueil et les stats), `/dex` (Nuagédex : collection, fiche, œuf et éclosion, garde-robe, Souffle du jour), `/dex/[id]` (fiche), `/outings` (module Sorties : check-in, sortie du jour, progression), `/outings/ladder` (échelle), `/outings/go/[id]` (sortie en cours, plein écran), `/outings/episode`, `/outings/carnet`, `/outings/stats`, `/outings/help`. Pas d'onglet de plus : carte « Ma sortie du jour » sur l'accueil (masquable depuis « Moi ») et entrée « Bien-être et sorties » dans « Moi ».
+- **Accueil** : ciel qui suit l'heure de la journée de l'utilisatrice, Souffle (humeur selon le moment), budget en bulles « 7 / 12 », frise de la journée (réveil → fin de journée, cigarettes posées, fenêtre à venir, repère « maintenant »), texte de fenêtre, boutons « J'ai envie » (principal, lavande) et « J'ai fumé » (secondaire, un seul toucher, annulation de la cigarette ajoutée), chip série, accès à l'œuf, bulle de Souffle.
+- **Journal** : calendrier mensuel (sous le budget, au-dessus, off, aujourd'hui), détail d'un jour (liste des cigarettes modifiables, ajout à l'heure, ajout par plage, jour off, clôture).
+- **Parcours** : les 8 paliers en chemin, palier actuel, « rester sur ce palier », jalons de l'objectif.
+- **Stats** : courbe réel contre plan, heures où elle fume, déclencheurs, cigarettes évitées, argent économisé (prix du paquet saisi), délai avant la première du matin, jalons de santé en wording prudent.
+- **Moi** : profil, raison, rythme, plan et objectif, rappel de l'aide 39 89, sauvegarde (export, import), à propos, réinitialisation confirmée.
+
+## Direction artistique
+Voir la planche. Résumé : « le ciel est l'application », palette Ciel & Menthe (menthe `#2EC4A6`/`#1B9A82` action, soleil `#FFC53D`/`#D99A00` récompense, lavande `#8E7CFF`/`#6657D6` envie et écart, encre `#1B2B4B`, ciel `#8CD3FF`→`#D9F1FF`→`#FFF4DA`, brume `#E3ECF7`). Polices **Fredoka** (titres, chiffres, boutons) et **Nunito** (texte) via `next/font` (servies depuis l'app, donc hors ligne). Boutons en relief (ombre pleine de 5 px, s'enfonce de 4 px), rayons 18-28 px, un seul bouton principal par écran, animations à ressort (`motion`), confettis pour les victoires, `prefers-reduced-motion` respecté, mode sombre = ciel de nuit. Cible : iPhone en PWA, 375-430 px de large, zones tactiles ≥ 44 px, marges de sécurité `env(safe-area-inset-*)` avec `viewport-fit=cover`, zoom autorisé.
+
+## Architecture et propriété des fichiers
+```
+src/engine/    logique pure (aucun import React, Dexie ni navigateur) : jours, plan, budget, timer, stats, collection, œuf, quêtes
+src/data/      catalogue du Nuagédex conforme à UNLOCK-DSL.md (données, extensibles sans toucher au code)
+src/db/        Dexie, schéma, migration v1, export/import
+src/store/     store Zustand + actions ; README.md = API pour les écrans
+src/art/       dessins du Nuagédex et composant <Souffle/>
+src/ui/        système de design : boutons 3D, cartes, feuilles, onglets, ciel, confettis, haptique, bulle de Souffle
+src/features/<nom>/   composants propres à un écran
+src/app/       routes, layout, manifest, icônes, service worker enregistré
+public/        service worker, icônes PNG, polices si besoin
+tests/         tests Vitest (moteur, données, migration) et tests bout en bout
+```
+Contrat minimal du store (le reste est défini par l'agent du moteur, documenté dans `src/store/README.md`) : `useApp` est un hook Zustand exposé par `src/store/index.ts` avec `ready: boolean`, `init(): Promise<void>` (charge la base, lance la migration, calcule l'état), `profile: Profile | null` (null = onboarding à faire). Un composant `<AppGate>` (dans `src/ui`) appelle `init()` et affiche un écran de chargement jusqu'à `ready`, puis redirige vers `/onboarding` si `profile` est nul.
+
+Conventions : TypeScript strict, pas de `any`, composants React fonctionnels, textes UI en français (accents corrects, apostrophes typographiques `'` autorisées mais cohérentes), pas de dépendance ajoutée sans nécessité (déjà installées : `dexie`, `zustand`, `motion`, `lucide-react`, `vitest`, `fake-indexeddb`, `sharp`). Ne modifie `package.json` que pour ajouter des scripts. Ne fais **aucun commit**. Aucune écriture hors de ton périmètre de fichiers.

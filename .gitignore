@@ -20,3 +20,14 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+.next-*/
+
+# TypeScript / outils
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+
+# Fichiers temporaires de QA
+.qa-tmp/
+*.tmp
+
+.vercel
