@@ -28,7 +28,16 @@ import {
   mergeWellbeing,
   type Wellbeing,
 } from '../engine/wellbeing';
-import { DB_SCHEMA_VERSION, emptySnapshot, wellbeingOf, type Snapshot } from './repo';
+import {
+  cleanSugarSettings,
+  defaultSugarSettings,
+  emptySugar,
+  isSugarEntry,
+  type Sugar,
+  type SugarEntry,
+  type SugarSettings,
+} from '../engine/sugar';
+import { DB_SCHEMA_VERSION, emptySnapshot, sugarOf, wellbeingOf, type Snapshot } from './repo';
 
 /**
  * Version du format de fichier de sauvegarde.
@@ -37,8 +46,9 @@ import { DB_SCHEMA_VERSION, emptySnapshot, wellbeingOf, type Snapshot } from './
  * (portion manquante = 1).
  * 3 : ajoute `data.wellbeing` (module Sorties : échelle, sorties, épisodes, carnet, check-ins, réglages).
  * Les fichiers de format 1 et 2 s'importent toujours (module vide) ; un export de format 3 sans module est valide.
+ * 4 : ajoute `data.sugar` (module Sucre : ajouts et réglages). Les formats 1 à 3 s'importent toujours (module vide).
  */
-export const BACKUP_FORMAT = 3;
+export const BACKUP_FORMAT = 4;
 
 /** Contenu d'un fichier de sauvegarde. */
 export interface BackupFile {
@@ -57,6 +67,8 @@ export interface BackupFile {
     reviews: EveningReview[];
     /** Module « Sorties » (formats 3 et plus ; toujours rempli après validation, vide pour les anciens fichiers). */
     wellbeing: Wellbeing;
+    /** Module « Sucre » (format 4 et plus ; vide pour les anciens fichiers). */
+    sugar: Sugar;
   };
 }
 
@@ -80,6 +92,7 @@ export function buildBackup(s: Snapshot, now: number, catalogVersion: string): B
       breathing: s.journal.breathing,
       reviews: s.journal.reviews,
       wellbeing: wellbeingOf(s),
+      sugar: sugarOf(s),
     },
   };
 }
@@ -255,6 +268,27 @@ export function validateBackup(input: unknown, catalogMaxFormat = BACKUP_FORMAT)
       };
     }
   }
+  // Module Sucre : facultatif (absent des formats 1 à 3). Chaque ajout est validé comme les autres lignes.
+  let sugar: Sugar = emptySugar();
+  if (d.sugar !== undefined && d.sugar !== null) {
+    const sg = d.sugar;
+    if (!isObj(sg)) errors.push('Le module Sucre est invalide.');
+    else {
+      const rows = sg.entries === undefined ? [] : sg.entries;
+      if (!Array.isArray(rows)) errors.push('« sugar.entries » doit être une liste.');
+      else {
+        const seen = new Set<string>();
+        rows.forEach((row, i) => {
+          if (!isSugarEntry(row)) errors.push(`sugar.entries[${i}] est invalide.`);
+          else {
+            if (seen.has(row.id)) errors.push(`sugar.entries : identifiant en double (${row.id}).`);
+            seen.add(row.id);
+          }
+        });
+        sugar = { entries: rows as SugarEntry[], settings: cleanSugarSettings(sg.settings) };
+      }
+    }
+  }
   if (d.profile !== null && !isProfile(d.profile)) errors.push('Le profil est invalide.');
   if (d.collection !== null && !isCollection(d.collection)) errors.push('La collection est invalide.');
   if (d.collection !== null && d.profile === null) errors.push('Une collection sans profil est incohérente.');
@@ -267,7 +301,7 @@ export function validateBackup(input: unknown, catalogMaxFormat = BACKUP_FORMAT)
       schemaVersion: isNum(v.schemaVersion) ? v.schemaVersion : DB_SCHEMA_VERSION,
       exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '',
       catalogVersion: typeof v.catalogVersion === 'string' ? v.catalogVersion : '',
-      data: { profile: d.profile as Profile | null, collection: d.collection as CollectionState | null, smokes, days, cravings, breathing, reviews, wellbeing },
+      data: { profile: d.profile as Profile | null, collection: d.collection as CollectionState | null, smokes, days, cravings, breathing, reviews, wellbeing, sugar },
     },
   };
 }
@@ -378,7 +412,20 @@ export function mergeSnapshots(local: Snapshot, backup: BackupFile): Snapshot {
       reviews: mergeById(j.reviews, d.reviews, (s) => s.dayKey, (x, y) => (y.ts > x.ts ? y : x)),
     },
     wellbeing: mergeWellbeing(wellbeingOf(base), d.wellbeing ?? emptyWellbeing()),
+    sugar: mergeSugar(sugarOf(base), d.sugar ?? emptySugar()),
     meta: base.meta,
+  };
+}
+
+/**
+ * Fusion du module Sucre : union des ajouts (par identifiant). Les réglages de cet appareil gagnent s'ils ont été
+ * renseignés ; sinon on prend ceux de la sauvegarde.
+ */
+export function mergeSugar(a: Sugar, b: Sugar): Sugar {
+  const touched = (s: SugarSettings) => JSON.stringify(s) !== JSON.stringify(defaultSugarSettings());
+  return {
+    entries: mergeById(a.entries, b.entries, (e) => e.id),
+    settings: touched(a.settings) ? a.settings : b.settings,
   };
 }
 
@@ -390,6 +437,7 @@ export function snapshotFromBackup(backup: BackupFile): Snapshot {
     collection: d.collection,
     journal: { smokes: d.smokes, days: d.days, cravings: d.cravings, breathing: d.breathing, reviews: d.reviews },
     wellbeing: d.wellbeing ?? emptyWellbeing(),
+    sugar: d.sugar ?? emptySugar(),
     meta: {},
   };
 }

@@ -20,7 +20,7 @@ const NAV_TIMEOUT_MS = 4000;
 
 // Écrans préchargés à l'installation pour que l'app s'ouvre hors ligne après une première visite.
 // « /outings/go/_ » est la coquille de l'écran de sortie : on la sert pour n'importe quel /outings/go/<id> quand il n'y a pas de réseau.
-const ROUTES = ["/", "/path", "/stats", "/journal", "/dex", "/me", "/craving", "/onboarding", "/outings", "/outings/ladder", "/outings/episode", "/outings/carnet", "/outings/stats", "/outings/help", "/outings/go/_"];
+const ROUTES = ["/", "/path", "/stats", "/journal", "/dex", "/me", "/sucre", "/craving", "/onboarding", "/outings", "/outings/ladder", "/outings/episode", "/outings/carnet", "/outings/stats", "/outings/help", "/outings/go/_"];
 const OUTING_SHELL = "/outings/go/_";
 const OUTING_PATH = /^\/outings\/go\/[^/]+\/?$/;
 const STATIC_FILES = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];

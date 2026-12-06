@@ -15,6 +15,7 @@ import {
   type Wellbeing,
   type WellbeingSettings,
 } from '../engine/wellbeing';
+import { cleanSugarSettings, emptySugar, type Sugar, type SugarEntry, type SugarSettings } from '../engine/sugar';
 
 /**
  * Version du schéma de base (Dexie).
@@ -22,11 +23,14 @@ import {
  * envies, retenues de respiration (le rythme 5-5 jamais choisi devient 5-2-5).
  * v3 : module « Sorties » (échelle, sorties, épisodes, carnet, check-ins) dans de NOUVELLES tables ; aucune table
  * existante n'est modifiée et aucune donnée n'est réécrite (migration purement additive).
+ * v4 : module « Sucre » (ajouts de sucre) dans UNE nouvelle table ; réglages dans la table meta. Migration additive.
  */
-export const DB_SCHEMA_VERSION = 3;
+export const DB_SCHEMA_VERSION = 4;
 
 /** Clé de la table meta qui porte les réglages du module Sorties (ils voyagent avec la sauvegarde). */
 export const WELLBEING_SETTINGS_KEY = 'wellbeing.settings';
+/** Clé de la table meta qui porte les réglages du module Sucre. */
+export const SUGAR_SETTINGS_KEY = 'sugar.settings';
 
 /** Tout ce qui est stocké. */
 export interface Snapshot {
@@ -35,12 +39,17 @@ export interface Snapshot {
   journal: Journal;
   /** Module « Sorties » (absent = vide). Lire avec `wellbeingOf`. */
   wellbeing?: Wellbeing;
+  /** Module « Sucre » (absent = vide). Lire avec `sugarOf`. */
+  sugar?: Sugar;
   /** Petites valeurs techniques (migration v1, envie en cours…). */
   meta: Record<string, unknown>;
 }
 
 /** Le module Sorties d'un instantané (vide s'il est absent, comme dans un instantané d'avant la v3). */
 export const wellbeingOf = (s: Pick<Snapshot, 'wellbeing'>): Wellbeing => s.wellbeing ?? emptyWellbeing();
+
+/** Le module Sucre d'un instantané (vide s'il est absent, comme dans un instantané d'avant la v4). */
+export const sugarOf = (s: Pick<Snapshot, 'sugar'>): Sugar => s.sugar ?? emptySugar();
 
 /** Une écriture atomique : lignes à ajouter/remplacer (`put`) et à supprimer (`del`). */
 export interface Mutation {
@@ -56,6 +65,8 @@ export interface Mutation {
   episodes?: { put?: AnxietyEpisode[]; del?: string[] };
   carnet?: { put?: CarnetEntry[]; del?: string[] };
   checkins?: { put?: CheckIn[]; del?: DayKey[] };
+  /** Module Sucre : ajouts à écrire ou supprimer, réglages (remplacés d'un bloc). */
+  sugar?: { put?: SugarEntry[]; del?: string[]; settings?: SugarSettings };
   /** Réglages du module Sorties (remplacés d'un bloc). */
   settings?: WellbeingSettings;
   /** Clés meta à écrire (valeur `undefined` = supprimer). */
@@ -78,6 +89,7 @@ export const emptySnapshot = (): Snapshot => ({
   collection: null,
   journal: { smokes: [], days: [], cravings: [], breathing: [], reviews: [] },
   wellbeing: emptyWellbeing(),
+  sugar: emptySugar(),
   meta: {},
 });
 
@@ -104,6 +116,7 @@ export class NuageouDB extends Dexie {
   episodes!: Table<AnxietyEpisode, string>;
   carnet!: Table<CarnetEntry, string>;
   checkins!: Table<CheckIn, string>;
+  sugar!: Table<SugarEntry, string>;
   collection!: Table<CollectionRow, string>;
   meta!: Table<MetaRow, string>;
 
@@ -143,6 +156,10 @@ export class NuageouDB extends Dexie {
       carnet: 'id, dayKey, ts',
       checkins: 'dayKey',
     });
+    // Schéma v4 : une NOUVELLE table pour les ajouts de sucre (réglages dans meta). Migration purement additive.
+    this.version(4).stores({
+      sugar: 'id, dayKey, ts',
+    });
   }
 }
 
@@ -152,7 +169,7 @@ class IdbRepo implements Repo {
 
   async load(): Promise<Snapshot> {
     const db = this.db;
-    const [profile, collection, smokes, days, cravings, breathing, reviews, ladder, outings, episodes, carnet, checkins, meta] = await Promise.all([
+    const [profile, collection, smokes, days, cravings, breathing, reviews, ladder, outings, episodes, carnet, checkins, sugar, meta] = await Promise.all([
       db.profile.get('me'),
       db.collection.get('main'),
       db.smokes.toArray(),
@@ -165,11 +182,14 @@ class IdbRepo implements Repo {
       db.episodes.toArray(),
       db.carnet.toArray(),
       db.checkins.toArray(),
+      db.sugar.toArray(),
       db.meta.toArray(),
     ]);
     const metaObj = Object.fromEntries(meta.map((m) => [m.key, m.value]));
     const settings = cleanSettings(metaObj[WELLBEING_SETTINGS_KEY]);
     delete metaObj[WELLBEING_SETTINGS_KEY];
+    const sugarSettings = cleanSugarSettings(metaObj[SUGAR_SETTINGS_KEY]);
+    delete metaObj[SUGAR_SETTINGS_KEY];
     let col: CollectionState | null = null;
     if (collection) {
       const { id: _id, ...rest } = collection;
@@ -181,13 +201,14 @@ class IdbRepo implements Repo {
       collection: col,
       journal: { smokes, days, cravings, breathing, reviews },
       wellbeing: { ladder, outings, episodes, carnet, checkins, settings },
+      sugar: { entries: sugar, settings: sugarSettings },
       meta: metaObj,
     };
   }
 
   async commit(m: Mutation): Promise<void> {
     const db = this.db;
-    await db.transaction('rw', [db.profile, db.collection, db.smokes, db.days, db.cravings, db.breathing, db.reviews, db.ladder, db.outings, db.episodes, db.carnet, db.checkins, db.meta], async () => {
+    await db.transaction('rw', [db.profile, db.collection, db.smokes, db.days, db.cravings, db.breathing, db.reviews, db.ladder, db.outings, db.episodes, db.carnet, db.checkins, db.sugar, db.meta], async () => {
       if (m.profile) await db.profile.put(m.profile);
       if (m.collection) await db.collection.put({ ...m.collection, id: 'main' });
       if (m.smokes?.del?.length) await db.smokes.bulkDelete(m.smokes.del);
@@ -210,6 +231,9 @@ class IdbRepo implements Repo {
       if (m.carnet?.put?.length) await db.carnet.bulkPut(m.carnet.put);
       if (m.checkins?.del?.length) await db.checkins.bulkDelete(m.checkins.del);
       if (m.checkins?.put?.length) await db.checkins.bulkPut(m.checkins.put);
+      if (m.sugar?.del?.length) await db.sugar.bulkDelete(m.sugar.del);
+      if (m.sugar?.put?.length) await db.sugar.bulkPut(m.sugar.put);
+      if (m.sugar?.settings) await db.meta.put({ key: SUGAR_SETTINGS_KEY, value: m.sugar.settings });
       if (m.settings) await db.meta.put({ key: WELLBEING_SETTINGS_KEY, value: m.settings });
       if (m.meta) {
         for (const [key, value] of Object.entries(m.meta)) {
@@ -223,7 +247,7 @@ class IdbRepo implements Repo {
   async replaceAll(s: Snapshot): Promise<void> {
     const db = this.db;
     const w = wellbeingOf(s);
-    await db.transaction('rw', [db.profile, db.collection, db.smokes, db.days, db.cravings, db.breathing, db.reviews, db.ladder, db.outings, db.episodes, db.carnet, db.checkins, db.meta], async () => {
+    await db.transaction('rw', [db.profile, db.collection, db.smokes, db.days, db.cravings, db.breathing, db.reviews, db.ladder, db.outings, db.episodes, db.carnet, db.checkins, db.sugar, db.meta], async () => {
       await Promise.all([
         db.profile.clear(),
         db.collection.clear(),
@@ -237,6 +261,7 @@ class IdbRepo implements Repo {
         db.episodes.clear(),
         db.carnet.clear(),
         db.checkins.clear(),
+        db.sugar.clear(),
         db.meta.clear(),
       ]);
       if (s.profile) await db.profile.put(s.profile);
@@ -251,7 +276,13 @@ class IdbRepo implements Repo {
       await db.episodes.bulkPut(w.episodes);
       await db.carnet.bulkPut(w.carnet);
       await db.checkins.bulkPut(w.checkins);
-      await db.meta.bulkPut([...Object.entries(s.meta).map(([key, value]) => ({ key, value })), { key: WELLBEING_SETTINGS_KEY, value: w.settings }]);
+      const sg = sugarOf(s);
+      await db.sugar.bulkPut(sg.entries);
+      await db.meta.bulkPut([
+        ...Object.entries(s.meta).map(([key, value]) => ({ key, value })),
+        { key: WELLBEING_SETTINGS_KEY, value: w.settings },
+        { key: SUGAR_SETTINGS_KEY, value: sg.settings },
+      ]);
     });
   }
 }
@@ -291,6 +322,9 @@ export class MemoryRepo implements Repo {
     w.carnet = apply(w.carnet, (s) => s.id, m.carnet);
     w.checkins = apply(w.checkins, (s) => s.dayKey, m.checkins);
     if (m.settings) w.settings = structuredCloneJson(m.settings);
+    const sg = (d.sugar = d.sugar ?? emptySugar());
+    sg.entries = apply(sg.entries, (e) => e.id, m.sugar);
+    if (m.sugar?.settings) sg.settings = structuredCloneJson(m.sugar.settings);
     if (m.meta) for (const [k, v] of Object.entries(m.meta)) if (v === undefined) delete d.meta[k]; else d.meta[k] = v;
   }
 

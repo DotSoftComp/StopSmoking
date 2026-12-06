@@ -20,3 +20,4 @@ export * from './outing-library';
 export * from './outing-texts';
 export * from './outings';
 export * from './outing-stats';
+export * from './sugar';

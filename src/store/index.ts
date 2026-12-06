@@ -78,6 +78,19 @@ import {
 } from '../db';
 import { getNow } from './clock';
 import { createWellbeingActions, type CarnetDraft, type WellbeingActions } from './wellbeing';
+import { createSugarActions, type SugarActions } from './sugar';
+import { sugarOf } from '../db';
+import {
+  SUGAR_PRESETS,
+  emptySugar,
+  sanitizeSugar,
+  sugarDay,
+  sugarMessage,
+  sugarWeek,
+  type Sugar,
+  type SugarDayView,
+  type SugarStatus,
+} from '../engine';
 import {
   evaluator,
   selectCalendar,
@@ -154,7 +167,7 @@ export interface ImportReport {
   ok: boolean;
   mode: ImportMode;
   errors: string[];
-  counts?: { smokes: number; days: number; cravings: number; breathing: number; reviews: number; creatures: number; outings?: number; episodes?: number; carnet?: number; ladder?: number };
+  counts?: { smokes: number; days: number; cravings: number; breathing: number; reviews: number; creatures: number; outings?: number; episodes?: number; carnet?: number; ladder?: number; sugar?: number };
 }
 
 /** Compte rendu d'une mise à jour du profil. */
@@ -178,7 +191,7 @@ export interface ExportedBackup {
   backup: BackupFile;
 }
 
-export interface AppState extends WellbeingActions {
+export interface AppState extends WellbeingActions, SugarActions {
   /** Vrai quand la base est ouverte et l'état calculé. */
   ready: boolean;
   /** Erreur d'ouverture (ready reste faux). */
@@ -192,6 +205,8 @@ export interface AppState extends WellbeingActions {
   collection: CollectionState | null;
   /** Module « Sorties » : échelle, sorties, épisodes, carnet, check-ins, réglages. Voir `src/store/README.md`. */
   wellbeing: Wellbeing;
+  /** Module « Sucre » : ajouts et réglages. Voir `useSugar()` pour les vues. */
+  sugar: Sugar;
   /** Brouillon du carnet libre (conservé jusqu'à l'enregistrement). */
   carnetDraft: CarnetDraft | null;
   /** Horloge unique (ms), rafraîchie à l'ouverture, au retour au premier plan et à la fin de journée. */
@@ -315,7 +330,7 @@ function portionArg(p: unknown): Portion {
  * C'est l'unique chemin d'écriture de données.
  */
 function commit(
-  patch: { profile?: Profile; journal?: Journal; collection?: CollectionState | null; wellbeing?: Wellbeing },
+  patch: { profile?: Profile; journal?: Journal; collection?: CollectionState | null; wellbeing?: Wellbeing; sugar?: Sugar },
   mutation: Mutation = {},
   now = getNow(),
 ): UnlockResult[] {
@@ -324,6 +339,7 @@ function commit(
   const journal = patch.journal ?? st.journal;
   let collection = patch.collection === undefined ? st.collection : patch.collection;
   const wellbeing = patch.wellbeing ?? st.wellbeing;
+  const sugar = patch.sugar ?? st.sugar;
   let results: UnlockResult[] = [];
   const before = collection ? JSON.stringify(collection) : null;
   if (profile && collection) {
@@ -338,6 +354,7 @@ function commit(
     journal,
     collection,
     wellbeing,
+    sugar,
     now,
     rev: ++revCounter,
     pendingCelebrations: collection?.celebrations ?? [],
@@ -375,7 +392,7 @@ function attachListeners(): void {
 }
 
 function snapshotOf(st: AppState): Snapshot {
-  return { profile: st.profile, collection: st.collection, journal: st.journal, wellbeing: st.wellbeing, meta: {} };
+  return { profile: st.profile, collection: st.collection, journal: st.journal, wellbeing: st.wellbeing, sugar: st.sugar, meta: {} };
 }
 
 function storageOrUndefined(): Storage | undefined {
@@ -399,6 +416,7 @@ async function doInit(): Promise<void> {
     const clean = sanitizeJournal(loaded.journal);
     const snap = { ...loaded, journal: clean.journal };
     const wb = sanitizeWellbeing(loaded.wellbeing);
+    const sg = sanitizeSugar(loaded.sugar);
     const draft = snap.meta.carnetDraft as CarnetDraft | undefined;
     let collection = snap.collection;
     if (snap.profile && !collection) {
@@ -418,14 +436,14 @@ async function doInit(): Promise<void> {
       migration: mig,
       activeCraving: active && typeof active.startedAt === 'number' ? active : null,
       carnetDraft: draft && typeof draft.text === 'string' && typeof draft.ts === 'number' ? { text: draft.text, mood: draft.mood ?? null, promptId: draft.promptId, keywords: Array.isArray(draft.keywords) ? draft.keywords : [], entryId: draft.entryId, ts: draft.ts } : null,
-      ...(clean.dropped + wb.dropped > 0
-        ? { storageWarning: `${clean.dropped + wb.dropped > 1 ? `${clean.dropped + wb.dropped} enregistrements abîmés ont été ignorés` : 'Un enregistrement abîmé a été ignoré'} à l'ouverture. Exporte une sauvegarde par précaution.` }
+      ...(clean.dropped + wb.dropped + sg.dropped > 0
+        ? { storageWarning: `${clean.dropped + wb.dropped + sg.dropped > 1 ? `${clean.dropped + wb.dropped + sg.dropped} enregistrements abîmés ont été ignorés` : 'Un enregistrement abîmé a été ignoré'} à l'ouverture. Exporte une sauvegarde par précaution.` }
         : {}),
       lastBackupAt: metaNum('lastBackupAt'),
       backupSnoozeUntil: metaNum('backupSnoozeUntil'),
       persisted: await readPersisted(),
     });
-    commit({ profile: snap.profile ?? undefined, journal: snap.journal, collection, wellbeing: wb.wellbeing }, {}, now);
+    commit({ profile: snap.profile ?? undefined, journal: snap.journal, collection, wellbeing: wb.wellbeing, sugar: sg.sugar }, {}, now);
     if (collection) persist({ collection: useApp.getState().collection ?? collection });
     useApp.setState({ ready: true, error: null });
     attachListeners();
@@ -471,7 +489,21 @@ export const useApp = create<AppState>((set, get) => ({
   backupSnoozeUntil: null,
   persisted: null,
   wellbeing: emptyWellbeing(),
+  sugar: emptySugar(),
   carnetDraft: null,
+
+  ...createSugarActions({
+    need: () => {
+      const c = need();
+      return { profile: c.profile, sugar: get().sugar, now: c.now, today: c.today };
+    },
+    write: (next, mutation, now) => {
+      commit({ sugar: next }, mutation, now);
+    },
+    fail: (code, message) => {
+      throw new StoreError(code, message);
+    },
+  }),
 
   ...createWellbeingActions({
     need: () => {
@@ -1010,7 +1042,7 @@ export const useApp = create<AppState>((set, get) => ({
         catalogVersion: CATALOG.version,
       });
     }
-    commit({ profile: next.profile ?? undefined, journal: next.journal, collection, wellbeing: wellbeingOf(next) }, {}, now);
+    commit({ profile: next.profile ?? undefined, journal: next.journal, collection, wellbeing: wellbeingOf(next), sugar: sugarOf(next) }, {}, now);
     if (!next.profile) useApp.setState({ profile: null, collection: null });
     return {
       ok: true,
@@ -1027,18 +1059,20 @@ export const useApp = create<AppState>((set, get) => ({
         episodes: wellbeingOf(next).episodes.length,
         carnet: wellbeingOf(next).carnet.length,
         ladder: wellbeingOf(next).ladder.length,
+        sugar: sugarOf(next).entries.length,
       },
     };
   },
 
   async resetAll() {
     await queue;
-    if (repo) await repo.replaceAll({ profile: null, collection: null, journal: initialJournal(), wellbeing: emptyWellbeing(), meta: {} });
+    if (repo) await repo.replaceAll({ profile: null, collection: null, journal: initialJournal(), wellbeing: emptyWellbeing(), sugar: emptySugar(), meta: {} });
     useApp.setState({
       profile: null,
       collection: null,
       journal: initialJournal(),
       wellbeing: emptyWellbeing(),
+      sugar: emptySugar(),
       carnetDraft: null,
       activeCraving: null,
       pendingCelebrations: [],
@@ -1064,6 +1098,7 @@ export function resetStoreForTests(): void {
     journal: initialJournal(),
     collection: null,
     wellbeing: emptyWellbeing(),
+    sugar: emptySugar(),
     carnetDraft: null,
     pendingCelebrations: [],
     activeCraving: null,
@@ -1172,4 +1207,29 @@ export function useBackupDue(): boolean {
 export function useCalendar(month: string): CalendarCell[] {
   const rev = useApp((s) => s.rev);
   return useMemo(() => selectCalendar(useApp.getState(), month), [rev, month]);
+}
+
+// ───────────── Vue du module Sucre ─────────────
+
+export type { SugarActions, SugarAddInput, SugarSettingsPatch } from './sugar';
+export type { SugarDayView, SugarStatus } from '../engine';
+
+export interface SugarView {
+  day: SugarDayView;
+  week: Array<{ dayKey: DayKey; total: number; status: SugarStatus }>;
+  message: string;
+  presets: typeof SUGAR_PRESETS;
+}
+
+/** Vue du module Sucre pour aujourd'hui (null sans profil). Mémoïsée : même référence tant que les données ne changent pas. */
+export function useSugar(): SugarView | null {
+  const profile = useApp((s) => s.profile);
+  const sugar = useApp((s) => s.sugar);
+  const now = useApp((s) => s.now);
+  return useMemo(() => {
+    if (!profile) return null;
+    const today = dayKeyForProfile(profile, now);
+    const day = sugarDay(sugar, today);
+    return { day, week: sugarWeek(sugar, today), message: sugarMessage(day), presets: SUGAR_PRESETS };
+  }, [profile, sugar, now]);
 }

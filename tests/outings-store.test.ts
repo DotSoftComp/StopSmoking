@@ -99,7 +99,7 @@ describe('migration additive v2 → v3', () => {
     expect(snap.meta.lastBackupAt).toBe(1234);
     // le module est simplement vide
     expect(wellbeingOf(snap)).toEqual(emptyWellbeing());
-    expect(DB_SCHEMA_VERSION).toBe(3);
+    expect(DB_SCHEMA_VERSION).toBe(4);
   });
 
   it('le module s’écrit ensuite dans de nouvelles tables, et rien d’ancien n’est touché', async () => {
@@ -180,10 +180,10 @@ describe('sauvegardes : anciens et nouveaux formats', () => {
     };
   };
 
-  it('le format courant est 3 et contient tout le module', () => {
-    expect(BACKUP_FORMAT).toBe(3);
+  it('le format courant est 4 et contient tout le module', () => {
+    expect(BACKUP_FORMAT).toBe(4);
     const file = JSON.parse(JSON.stringify(buildBackup(rich(), Date.now(), '1.1.0')));
-    expect(file.format).toBe(3);
+    expect(file.format).toBe(4);
     expect(file.data.wellbeing.ladder).toHaveLength(5);
     expect(file.data.wellbeing.outings).toHaveLength(3);
     expect(file.data.wellbeing.carnet[0].text).toBe('Une page');
@@ -512,7 +512,7 @@ describe('store : sauvegarde complète du module', () => {
     S().setOutingsCardHidden(true);
     const before = JSON.parse(JSON.stringify(S().wellbeing));
     const out = await S().exportBackup();
-    expect(out.backup.format).toBe(3);
+    expect(out.backup.format).toBe(4);
     expect(out.backup.data.wellbeing.outings).toHaveLength(1);
     await S().resetAll();
     expect(S().wellbeing).toEqual(emptyWellbeing());

@@ -366,10 +366,10 @@ describe('sauvegarde versionnée', () => {
   const baseJournal = journalWith({ smokes: [smoke(p, D1, '09:00', { portion: 0.5, context: { emotion: 'calme' } }), smoke(p, D1, '12:00')] });
   const snap = { profile: p, collection: null, journal: baseJournal, meta: {} };
 
-  it('l’export est au format courant (3) et contient la portion et le contexte', () => {
+  it('l’export est au format courant (4) et contient la portion et le contexte', () => {
     const file = JSON.parse(JSON.stringify(buildBackup(snap, Date.now(), '1.0.0')));
-    expect(BACKUP_FORMAT).toBe(3);
-    expect(file.format).toBe(3);
+    expect(BACKUP_FORMAT).toBe(4);
+    expect(file.format).toBe(4);
     expect(file.schemaVersion).toBe(DB_SCHEMA_VERSION);
     expect(file.data.smokes[0]).toMatchObject({ portion: 0.5, context: { emotion: 'calme' } });
   });
@@ -410,7 +410,7 @@ describe('sauvegarde versionnée', () => {
 
   it('refuse un format plus récent et une portion fantaisiste ; nettoie un contexte abîmé', () => {
     const base = JSON.parse(JSON.stringify(buildBackup(snap, Date.now(), '1.0.0')));
-    expect(validateBackup({ ...base, format: 4 }).ok).toBe(false);
+    expect(validateBackup({ ...base, format: BACKUP_FORMAT + 1 }).ok).toBe(false);
     const bad = JSON.parse(JSON.stringify(base));
     bad.data.smokes[0].portion = 0.3;
     expect(validateBackup(bad).ok).toBe(false);
@@ -578,7 +578,7 @@ describe('store : contexte', () => {
     await boot();
     S().logSmoke({ portion: 0.75, context: { emotion: 'joie', company: 'accompagnee' } });
     const out = await S().exportBackup();
-    expect(out.backup.format).toBe(3);
+    expect(out.backup.format).toBe(4);
     const res = await S().importBackup(out.json, 'replace');
     expect(res.ok).toBe(true);
     expect(S().journal.smokes[0]).toMatchObject({ portion: 0.75, context: { emotion: 'joie', company: 'accompagnee' } });

@@ -6,6 +6,7 @@ import { Screen, Skeleton } from "@/ui";
 import { BackupCard } from "./BackupCard";
 import { BreathingCard } from "./BreathingCard";
 import { OutingsCard } from "./OutingsCard";
+import { SugarCard } from "./SugarCard";
 import { PlanCard } from "./PlanCard";
 import { ProfileCard } from "./ProfileCard";
 import { RhythmCard } from "./RhythmCard";
@@ -38,6 +39,7 @@ export function MeScreen() {
         <BreathingCard profile={profile} />
         <PlanCard profile={profile} />
         <OutingsCard />
+        <SugarCard />
         <BackupCard />
         <ThemeCard />
         <PrefsCard />
